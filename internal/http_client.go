@@ -116,7 +116,7 @@ func NewHTTPClient(baseURL, apiKey, token string, timeout time.Duration) *HTTPCl
 }
 
 // NewHTTPClientWithTokenSource builds an HTTPClient that resolves a bearer
-// token for every request instead of carrying a fixed credential. It is used
+// token for every request; it carries no fixed credential. It is used
 // for OAuth connections, whose access tokens expire and are renewed.
 func NewHTTPClientWithTokenSource(baseURL string, tokenSource func(context.Context) (string, error), timeout time.Duration) *HTTPClient {
 	c := NewHTTPClient(baseURL, "", "", timeout)
@@ -272,22 +272,12 @@ func (c *HTTPClient) do(ctx context.Context, r *Request, result any) (*Response,
 		contentType = "application/json"
 	}
 
-	req, err := http.NewRequestWithContext(ctx, r.method, target, body)
+	req, err := c.newRequest(ctx, r.method, target, body, r.noAuth)
 	if err != nil {
-		return nil, fmt.Errorf("assinafy: build request: %w", RedactTransportError(err))
+		return nil, err
 	}
 	if r.noReplay {
 		req.GetBody = nil
-	}
-
-	for k, vs := range c.headers {
-		if r.noAuth && (k == "Authorization" || k == "X-Api-Key") {
-			continue
-		}
-		req.Header[k] = append(req.Header[k], vs...)
-	}
-	if err := c.authorize(ctx, req, r.noAuth); err != nil {
-		return nil, err
 	}
 	if contentType != "" && req.Header.Get("Content-Type") == "" {
 		req.Header.Set("Content-Type", contentType)
@@ -305,13 +295,30 @@ func (c *HTTPClient) do(ctx context.Context, r *Request, result any) (*Response,
 	return parseResponse(resp, result)
 }
 
-// UploadMultipart sends a multipart/form-data POST with a single file part.
-func (c *HTTPClient) UploadMultipart(ctx context.Context, path, fieldName, fileName string, fileContent []byte, formFields map[string]string, result any) (*Response, error) {
-	if err := validatePath(path); err != nil {
+// newRequest builds a request carrying the client's default headers and
+// credential. noAuth leaves out the API key and bearer token.
+func (c *HTTPClient) newRequest(ctx context.Context, method, target string, body io.Reader, noAuth bool) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, method, target, body)
+	if err != nil {
+		return nil, fmt.Errorf("assinafy: build request: %w", RedactTransportError(err))
+	}
+	for k, vs := range c.headers {
+		if noAuth && (k == "Authorization" || k == "X-Api-Key") {
+			continue
+		}
+		req.Header[k] = append(req.Header[k], vs...)
+	}
+	if err := c.authorize(ctx, req, noAuth); err != nil {
 		return nil, err
 	}
-	if strings.TrimSpace(fieldName) == "" {
-		return nil, fmt.Errorf("%w: multipart field name is empty", sdkerrors.ErrInvalidInput)
+	return req, nil
+}
+
+// UploadMultipart sends a multipart/form-data POST with the file in a "file"
+// part followed by formFields.
+func (c *HTTPClient) UploadMultipart(ctx context.Context, path, fileName string, fileContent []byte, formFields map[string]string, result any) (*Response, error) {
+	if err := validatePath(path); err != nil {
+		return nil, err
 	}
 	if strings.TrimSpace(fileName) == "" {
 		return nil, fmt.Errorf("%w: upload file name is empty", sdkerrors.ErrInvalidInput)
@@ -323,7 +330,7 @@ func (c *HTTPClient) UploadMultipart(ctx context.Context, path, fieldName, fileN
 	var buf bytes.Buffer
 	w := multipart.NewWriter(&buf)
 
-	part, err := w.CreateFormFile(fieldName, fileName)
+	part, err := w.CreateFormFile("file", fileName)
 	if err != nil {
 		return nil, fmt.Errorf("assinafy: create form file: %w", err)
 	}
@@ -339,14 +346,8 @@ func (c *HTTPClient) UploadMultipart(ctx context.Context, path, fieldName, fileN
 		return nil, fmt.Errorf("assinafy: close multipart writer: %w", err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+path, &buf)
+	req, err := c.newRequest(ctx, http.MethodPost, c.baseURL+path, &buf, false)
 	if err != nil {
-		return nil, fmt.Errorf("assinafy: build request: %w", RedactTransportError(err))
-	}
-	for k, vs := range c.headers {
-		req.Header[k] = append(req.Header[k], vs...)
-	}
-	if err := c.authorize(ctx, req, false); err != nil {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", w.FormDataContentType())
@@ -363,12 +364,6 @@ func (c *HTTPClient) UploadMultipart(ctx context.Context, path, fieldName, fileN
 // Download fetches a path as raw bytes (used for artifact/page/thumbnail downloads).
 func (c *HTTPClient) Download(ctx context.Context, path string, query map[string]string) ([]byte, error) {
 	return c.download(ctx, path, query, false)
-}
-
-// DownloadUnauthenticated downloads raw bytes without the client's API-key or
-// bearer-token header.
-func (c *HTTPClient) DownloadUnauthenticated(ctx context.Context, path string, query map[string]string) ([]byte, error) {
-	return c.download(ctx, path, query, true)
 }
 
 // DownloadUnauthenticatedNoRedirect retains redirect statuses for token downloads.
@@ -414,17 +409,8 @@ func (c *HTTPClient) download(ctx context.Context, path string, query map[string
 		}
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	req, err := c.newRequest(ctx, http.MethodGet, target, nil, noAuth)
 	if err != nil {
-		return nil, fmt.Errorf("assinafy: build request: %w", RedactTransportError(err))
-	}
-	for k, vs := range c.headers {
-		if noAuth && (k == "Authorization" || k == "X-Api-Key") {
-			continue
-		}
-		req.Header[k] = append(req.Header[k], vs...)
-	}
-	if err := c.authorize(ctx, req, noAuth); err != nil {
 		return nil, err
 	}
 	req.Header.Set("Accept", "*/*")

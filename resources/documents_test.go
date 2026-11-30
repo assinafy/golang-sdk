@@ -69,6 +69,26 @@ func TestDocumentsRename(t *testing.T) {
 	}
 }
 
+func TestDocumentsCancel(t *testing.T) {
+	httpClient, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPut || r.URL.Path != "/documents/d1/cancel" || r.URL.RawQuery != "" {
+			t.Errorf("request = %s %s?%s", r.Method, r.URL.Path, r.URL.RawQuery)
+		}
+		if b, _ := io.ReadAll(r.Body); len(b) != 0 {
+			t.Errorf("body = %q, want empty", b)
+		}
+		writeJSONResponse(w, `{"status":200,"data":{"id":"d1","status":"rejected_by_user","is_closed":true}}`)
+	})
+
+	doc, err := NewDocumentResource(httpClient, "acc1").Cancel(context.Background(), "d1")
+	if err != nil {
+		t.Fatalf("Cancel: %v", err)
+	}
+	if doc.ID != "d1" || doc.Status != models.StatusRejectedByUser {
+		t.Errorf("doc = %+v", doc)
+	}
+}
+
 func TestDocumentActivitiesPagination(t *testing.T) {
 	h, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.EscapedPath() != "/documents/doc%2F1/activities" {
@@ -418,7 +438,6 @@ func TestDocumentUploadValidation(t *testing.T) {
 	}{
 		{name: "empty file", fileName: "document.pdf"},
 		{name: "empty name", content: []byte("%PDF-1.1"), fileName: " "},
-		{name: "not pdf", content: []byte("plain text"), fileName: "document.pdf"},
 		{name: "too large", content: make([]byte, maxDocumentSize+1), fileName: "document.pdf"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

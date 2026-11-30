@@ -67,7 +67,7 @@ const (
 	// DefaultBaseURL is the production API base URL.
 	DefaultBaseURL = "https://api.assinafy.com.br/v1"
 
-	// SandboxBaseURL is the sandbox environment base URL.
+	// SandboxBaseURL is the base URL of the Assinafy test environment.
 	SandboxBaseURL = "https://sandbox.assinafy.com.br/v1"
 
 	defaultTimeout = 30 * time.Second
@@ -108,8 +108,6 @@ type Client struct {
 	Fields *resources.FieldResource
 	// Users provides authenticated current-user profile, statistics, and preference operations.
 	Users *resources.UserResource
-	// Authentication provides login, password, social-login, and API-key operations.
-	Authentication *resources.AuthenticationResource
 	// PublicDocuments provides unauthenticated public-document lookup and token delivery.
 	PublicDocuments *resources.PublicDocumentResource
 }
@@ -145,15 +143,15 @@ type ClientOptions struct {
 	AccountID string
 	// BaseURL overrides the API root. It must be an absolute HTTPS URL without
 	// credentials, query, or fragment and defaults to DefaultBaseURL. Plain HTTP
-	// is accepted only for loopback development fixtures. Use SandboxBaseURL for
-	// sandbox calls.
+	// is accepted only for loopback development fixtures. SandboxBaseURL selects
+	// the test environment.
 	BaseURL string
 	// Timeout is the per-request HTTP timeout. Zero or negative values use 30 seconds.
 	Timeout time.Duration
 }
 
 // NewClient validates opts and builds a concurrency-safe Client without making
-// a network request. Credentials are optional for public document, login, and
+// a network request. Credentials are optional for public document and
 // signer-access-code endpoints. It returns ErrInvalidBaseURL for an invalid API
 // root; authentication and account selection are otherwise validated per call.
 func NewClient(opts ClientOptions) (*Client, error) {
@@ -161,17 +159,19 @@ func NewClient(opts ClientOptions) (*Client, error) {
 		opts.BaseURL = DefaultBaseURL
 	}
 	baseURL, err := url.Parse(opts.BaseURL)
-	if err != nil || !internal.IsHTTPSOrLoopbackURL(baseURL) || baseURL.Host == "" ||
-		baseURL.User != nil || baseURL.RawQuery != "" || baseURL.ForceQuery || strings.Contains(opts.BaseURL, "#") {
+	if err != nil || !internal.IsHTTPSOrLoopbackURL(baseURL) ||
+		baseURL.RawQuery != "" || baseURL.ForceQuery || strings.Contains(opts.BaseURL, "#") {
 		return nil, ErrInvalidBaseURL
 	}
 	if opts.Timeout <= 0 {
 		opts.Timeout = defaultTimeout
 	}
 
-	httpClient := internal.NewHTTPClient(opts.BaseURL, opts.APIKey, opts.Token, opts.Timeout)
+	var httpClient *internal.HTTPClient
 	if opts.APIKey == "" && opts.Token == "" && opts.TokenSource != nil {
 		httpClient = internal.NewHTTPClientWithTokenSource(opts.BaseURL, opts.TokenSource.Token, opts.Timeout)
+	} else {
+		httpClient = internal.NewHTTPClient(opts.BaseURL, opts.APIKey, opts.Token, opts.Timeout)
 	}
 
 	return &Client{
@@ -190,7 +190,6 @@ func NewClient(opts ClientOptions) (*Client, error) {
 		Tags:            resources.NewTagResource(httpClient, opts.AccountID),
 		Fields:          resources.NewFieldResource(httpClient, opts.AccountID),
 		Users:           resources.NewUserResource(httpClient),
-		Authentication:  resources.NewAuthenticationResource(httpClient),
 		PublicDocuments: resources.NewPublicDocumentResource(httpClient),
 	}, nil
 }
@@ -221,6 +220,7 @@ func (c *Client) UploadAndRequestSignatures(
 	if len(signers) == 0 {
 		return nil, ErrNoSigners
 	}
+	requests := make([]*models.CreateSignerRequest, len(signers))
 	for i, signer := range signers {
 		name := strings.TrimSpace(signer.Name)
 		email := strings.TrimSpace(signer.Email)
@@ -239,6 +239,13 @@ func (c *Client) UploadAndRequestSignatures(
 		}
 		if phone != "" && !isE164(phone) {
 			return nil, fmt.Errorf("%w: signer %d has a non-E.164 WhatsApp number", ErrInvalidSigner, i+1)
+		}
+		requests[i] = &models.CreateSignerRequest{FullName: name}
+		if email != "" {
+			requests[i].Email = &email
+		}
+		if phone != "" {
+			requests[i].WhatsAppPhoneNumber = &phone
 		}
 	}
 	var normalizedExpiresAt *string
@@ -263,18 +270,10 @@ func (c *Client) UploadAndRequestSignatures(
 		SignerIDs: make([]string, 0, len(signers)),
 	}
 	signerRefs := make([]models.SignerReference, 0, len(signers))
-	for _, s := range signers {
-		name := strings.TrimSpace(s.Name)
-		email := strings.TrimSpace(s.Email)
-		phone := strings.TrimSpace(s.WhatsAppPhoneNumber)
-		req := &models.CreateSignerRequest{FullName: name}
-		method := "Whatsapp"
-		if email != "" {
-			req.Email = &email
-			method = "Email"
-		}
-		if phone != "" {
-			req.WhatsAppPhoneNumber = &phone
+	for _, req := range requests {
+		method := models.VerificationMethodWhatsApp
+		if req.Email != nil {
+			method = models.VerificationMethodEmail
 		}
 		signer, err := c.Signers.Create(ctx, accountID, req)
 		if err != nil {
@@ -289,14 +288,12 @@ func (c *Client) UploadAndRequestSignatures(
 	}
 
 	body := &models.CreateAssignmentRequest{
-		Method:  models.MethodVirtual,
-		Signers: signerRefs,
+		Method:    models.MethodVirtual,
+		Signers:   signerRefs,
+		ExpiresAt: normalizedExpiresAt,
 	}
 	if message != "" {
 		body.Message = &message
-	}
-	if normalizedExpiresAt != nil {
-		body.ExpiresAt = normalizedExpiresAt
 	}
 
 	assignment, err := c.Assignments.Create(ctx, doc.ID, body)

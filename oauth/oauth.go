@@ -2,7 +2,7 @@
 // mandatory PKCE, for applications that act in other people's workspaces with
 // those people's permission.
 //
-// Use it instead of an API key when you build a product that many Assinafy
+// Use it when you build a product that many Assinafy
 // customers connect to their own workspace: the user approves your application
 // once and you receive a token limited to the scopes they approved and to the
 // single workspace they chose. To automate your own workspace, keep using
@@ -61,6 +61,7 @@
 package oauth
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -69,7 +70,9 @@ import (
 	"net/http"
 	"net/http/httptrace"
 	"net/url"
+	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -198,7 +201,8 @@ var (
 	// the refresh token and retired the one sent. Sending that token again could
 	// end the connection, so never send it again: continue only with a different
 	// refresh token saved since, and otherwise ask the user to connect again.
-	ErrRefreshIndeterminate = errors.New("assinafy/oauth: refresh outcome unknown; the refresh token may have been retired")
+	// It is errors.ErrRefreshIndeterminate, so errors.IsRetryable reports false.
+	ErrRefreshIndeterminate = sdkerrors.ErrRefreshIndeterminate
 )
 
 // Error is an OAuth error response. The authorization server answers a failed
@@ -283,21 +287,11 @@ func (e Endpoint) resolve() Endpoint {
 		return e
 	}
 	defaults := ProductionEndpoint()
-	if e.Issuer == "" {
-		e.Issuer = defaults.Issuer
-	}
-	if e.AuthorizationURL == "" {
-		e.AuthorizationURL = defaults.AuthorizationURL
-	}
-	if e.TokenURL == "" {
-		e.TokenURL = defaults.TokenURL
-	}
-	if e.RevocationURL == "" {
-		e.RevocationURL = defaults.RevocationURL
-	}
-	if e.UserInfoURL == "" {
-		e.UserInfoURL = defaults.UserInfoURL
-	}
+	e.Issuer = cmp.Or(e.Issuer, defaults.Issuer)
+	e.AuthorizationURL = cmp.Or(e.AuthorizationURL, defaults.AuthorizationURL)
+	e.TokenURL = cmp.Or(e.TokenURL, defaults.TokenURL)
+	e.RevocationURL = cmp.Or(e.RevocationURL, defaults.RevocationURL)
+	e.UserInfoURL = cmp.Or(e.UserInfoURL, defaults.UserInfoURL)
 	return e
 }
 
@@ -350,11 +344,17 @@ func (c *Config) ResourceIndicator() string {
 	}
 }
 
+// defaultHTTPClient is shared by every Config without an HTTPClient, so token
+// and discovery calls reuse its connections.
+var defaultHTTPClient = sync.OnceValue(func() *http.Client {
+	return &http.Client{Transport: internal.Transport(), Timeout: 30 * time.Second}
+})
+
 func (c *Config) httpClient() *http.Client {
 	if c.HTTPClient != nil {
 		return c.HTTPClient
 	}
-	return &http.Client{Transport: internal.Transport(), Timeout: 30 * time.Second}
+	return defaultHTTPClient()
 }
 
 // AuthorizationRequest carries the per-attempt values for one authorization URL.
@@ -481,8 +481,8 @@ type Token struct {
 	// when ScopeOfflineAccess was requested and approved, and every refresh
 	// replaces it with a new one.
 	RefreshToken string `json:"refresh_token,omitempty"`
-	// Scope is what was actually granted, space-separated. Read it instead of
-	// assuming you received everything you asked for. ScopeOfflineAccess is a
+	// Scope is what was actually granted, space-separated. Read it; the grant can
+	// be narrower than the scopes requested. ScopeOfflineAccess is a
 	// request-time signal, so it never appears here.
 	Scope string `json:"scope"`
 	// IDToken is a signed OpenID Connect assertion (RS256), present only when
@@ -491,7 +491,7 @@ type Token struct {
 	IDToken string `json:"id_token,omitempty"`
 	// Expiry is when AccessToken stops working, computed from ExpiresIn when the
 	// token was issued. A zero value means the lifetime is unknown.
-	Expiry time.Time `json:"expiry,omitempty"`
+	Expiry time.Time `json:"expiry,omitzero"`
 }
 
 // Valid reports whether the token has an access token that is not within a
@@ -514,12 +514,7 @@ func (t *Token) Scopes() []string {
 
 // HasScope reports whether the granted scopes include scope.
 func (t *Token) HasScope(scope string) bool {
-	for _, granted := range t.Scopes() {
-		if granted == scope {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(t.Scopes(), scope)
 }
 
 // Exchange trades a one-time authorization code for a token. Call it from your
@@ -633,7 +628,7 @@ func (c *Config) token(ctx context.Context, form url.Values) (*Token, error) {
 		return nil, err
 	}
 	if strings.TrimSpace(token.AccessToken) == "" || !strings.EqualFold(token.TokenType, "Bearer") {
-		return nil, &unsettledError{errors.New("assinafy/oauth: token response requires an access_token and Bearer token_type")}
+		return nil, &unsettledError{fmt.Errorf("%w: the token response requires an access_token and Bearer token_type", ErrMissingToken)}
 	}
 	if token.ExpiresIn > 0 {
 		token.Expiry = issuedAt.Add(time.Duration(token.ExpiresIn) * time.Second)
@@ -642,8 +637,9 @@ func (c *Config) token(ctx context.Context, form url.Values) (*Token, error) {
 }
 
 // Revoke revokes an access or refresh token, which disconnects the user from
-// the application. Call it when a user disconnects in your product instead of
-// only deleting the token; revoking a refresh token also ends its access tokens.
+// the application. Call it, and then delete the stored token, when a user
+// disconnects in your product; revoking a refresh token also ends its access
+// tokens.
 //
 // hint is optional and may be HintAccessToken or HintRefreshToken. Every token
 // outcome answers 200, including an unknown, malformed or already-revoked
@@ -701,16 +697,11 @@ func (c *Config) UserInfo(ctx context.Context, accessToken string) (*UserInfo, e
 	if err != nil {
 		return nil, fmt.Errorf("assinafy/oauth: build request: %w", err)
 	}
-	if !internal.IsHTTPSOrLoopbackURL(req.URL) {
-		return nil, fmt.Errorf("%w: %q", ErrInsecureEndpoint, redactQuery(req.URL))
-	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 
 	var info UserInfo
-	client := *c.httpClient()
-	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	if err := c.do(&client, req, &info); err != nil {
+	if err := c.do(req, &info); err != nil {
 		return nil, err
 	}
 	return &info, nil
@@ -721,9 +712,6 @@ func (c *Config) postForm(ctx context.Context, endpoint string, form url.Values,
 	if err != nil {
 		return fmt.Errorf("assinafy/oauth: build request: %w", err)
 	}
-	if !internal.IsHTTPSOrLoopbackURL(req.URL) {
-		return fmt.Errorf("%w: %q", ErrInsecureEndpoint, redactQuery(req.URL))
-	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	// A token or revocation request is sent once. Without GetBody the transport
@@ -731,9 +719,7 @@ func (c *Config) postForm(ctx context.Context, endpoint string, form url.Values,
 	// some stream resets, and a redirect is returned rather than followed: a 307
 	// or 308 would send the form, and any token in it, again.
 	req.GetBody = nil
-	client := *c.httpClient()
-	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	return c.do(&client, req, result)
+	return c.do(req, result)
 }
 
 // unsettledError marks a failure after the request may have reached the server
@@ -743,7 +729,14 @@ type unsettledError struct{ err error }
 func (e *unsettledError) Error() string { return e.err.Error() }
 func (e *unsettledError) Unwrap() error { return e.err }
 
-func (c *Config) do(client *http.Client, req *http.Request, result any) error {
+// do sends req once to an HTTPS or loopback endpoint and returns any redirect
+// as an error rather than following it.
+func (c *Config) do(req *http.Request, result any) error {
+	if !internal.IsHTTPSOrLoopbackURL(req.URL) {
+		return fmt.Errorf("%w: %q", ErrInsecureEndpoint, redactQuery(req.URL))
+	}
+	client := *c.httpClient()
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	// A context that has already ended can stop the transport before it asks
 	// for a connection, which would leave the failure looking unsettled.
 	if err := req.Context().Err(); err != nil {
@@ -821,5 +814,6 @@ func redactQuery(u *url.URL) string {
 	clean := *u
 	clean.RawQuery = ""
 	clean.User = nil
+	clean.Opaque = ""
 	return clean.String()
 }

@@ -27,22 +27,14 @@ func NewAccountResource(httpClient *internal.HTTPClient, accountID string) *Acco
 // carries the list endpoint's slim account shape.
 // GET /accounts.
 func (r *AccountResource) List(ctx context.Context) ([]models.Account, error) {
-	var out []models.Account
-	if _, err := r.http.NewRequest(http.MethodGet, "/accounts").Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return fetchList[models.Account](ctx, r.http.NewRequest(http.MethodGet, "/accounts"))
 }
 
 // Create sends the required CreateAccountRequest and returns the created Account.
 // It requires an authenticated user and creates a new owned workspace.
 // POST /accounts.
 func (r *AccountResource) Create(ctx context.Context, body *models.CreateAccountRequest) (*models.Account, error) {
-	var out models.Account
-	if _, err := r.http.NewRequest(http.MethodPost, "/accounts").WithBody(body).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.Account](ctx, r.http.NewRequest(http.MethodPost, "/accounts").WithBody(body))
 }
 
 // Get returns one Account payload. It requires client authentication; an empty
@@ -59,16 +51,12 @@ func (r *AccountResource) Get(ctx context.Context, accountID string) (*models.Ac
 func (r *AccountResource) GetWithParams(ctx context.Context, accountID string, params *models.AccountGetParams) (*models.Account, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
 
-	var out models.Account
 	path := "/accounts/" + url.PathEscape(accountID)
 	req := r.http.NewRequest(http.MethodGet, path)
 	if params != nil {
 		req.WithQuery("expand", params.Expand)
 	}
-	if _, err := req.Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.Account](ctx, req)
 }
 
 // Usage returns the workspace plan and remaining document and credit allowances.
@@ -77,11 +65,7 @@ func (r *AccountResource) GetWithParams(ctx context.Context, accountID string, p
 // GET /accounts/{account_id}/usage.
 func (r *AccountResource) Usage(ctx context.Context, accountID string) (*models.AccountUsage, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
-	var out models.AccountUsage
-	if _, err := r.http.NewRequest(http.MethodGet, "/accounts/"+url.PathEscape(accountID)+"/usage").Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.AccountUsage](ctx, r.http.NewRequest(http.MethodGet, "/accounts/"+url.PathEscape(accountID)+"/usage"))
 }
 
 // GetNotificationPolicy returns the workspace notification rules for a member.
@@ -91,11 +75,7 @@ func (r *AccountResource) Usage(ctx context.Context, accountID string) (*models.
 // GET /accounts/{account_id}/notification-policy.
 func (r *AccountResource) GetNotificationPolicy(ctx context.Context, accountID string) (*models.NotificationPolicy, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
-	var out models.NotificationPolicy
-	if _, err := r.http.NewRequest(http.MethodGet, "/accounts/"+url.PathEscape(accountID)+"/notification-policy").Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.NotificationPolicy](ctx, r.http.NewRequest(http.MethodGet, "/accounts/"+url.PathEscape(accountID)+"/notification-policy"))
 }
 
 // UpdateNotificationPolicy merges supplied rules and returns the complete policy.
@@ -105,11 +85,7 @@ func (r *AccountResource) GetNotificationPolicy(ctx context.Context, accountID s
 // PUT /accounts/{account_id}/notification-policy.
 func (r *AccountResource) UpdateNotificationPolicy(ctx context.Context, accountID string, body *models.UpdateNotificationPolicyRequest) (*models.NotificationPolicy, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
-	var out models.NotificationPolicy
-	if _, err := r.http.NewRequest(http.MethodPut, "/accounts/"+url.PathEscape(accountID)+"/notification-policy").WithBody(body).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.NotificationPolicy](ctx, r.http.NewRequest(http.MethodPut, "/accounts/"+url.PathEscape(accountID)+"/notification-policy").WithBody(body))
 }
 
 // Update sends UpdateAccountRequest and returns the updated Account. It requires
@@ -119,12 +95,8 @@ func (r *AccountResource) UpdateNotificationPolicy(ctx context.Context, accountI
 func (r *AccountResource) Update(ctx context.Context, accountID string, body *models.UpdateAccountRequest) (*models.Account, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
 
-	var out models.Account
 	path := "/accounts/" + url.PathEscape(accountID)
-	if _, err := r.http.NewRequest(http.MethodPut, path).WithBody(body).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.Account](ctx, r.http.NewRequest(http.MethodPut, path).WithBody(body))
 }
 
 // Delete permanently deletes a workspace and returns only error, discarding the
@@ -145,12 +117,8 @@ func (r *AccountResource) Delete(ctx context.Context, accountID string, force bo
 func (r *AccountResource) GetTheme(ctx context.Context, accountID string) (*models.AccountTheme, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
 
-	var out models.AccountTheme
 	path := "/accounts/" + url.PathEscape(accountID) + "/theme"
-	if _, err := r.http.NewRequest(http.MethodGet, path).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.AccountTheme](ctx, r.http.NewRequest(http.MethodGet, path))
 }
 
 // DownloadLogo returns the account logo's raw image bytes. It requires client
@@ -169,7 +137,7 @@ func (r *AccountResource) DownloadLogo(ctx context.Context, accountID string) ([
 func (r *AccountResource) UploadLogo(ctx context.Context, accountID string, fileContent []byte, fileName string) error {
 	accountID = resolveAccountID(accountID, r.accountID)
 	path := "/accounts/" + url.PathEscape(accountID) + "/logo"
-	_, err := r.http.UploadMultipart(ctx, path, "file", fileName, fileContent, nil, nil)
+	_, err := r.http.UploadMultipart(ctx, path, fileName, fileContent, nil, nil)
 	return err
 }
 
@@ -189,11 +157,7 @@ func (r *AccountResource) DeleteLogo(ctx context.Context, accountID string) erro
 // GET /accounts/{account_id}/stats.
 func (r *AccountResource) Stats(ctx context.Context, accountID string, params *models.StatsParams) ([]models.DocumentStatsRow, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
-	var out []models.DocumentStatsRow
 	req := r.http.NewRequest(http.MethodGet, "/accounts/"+url.PathEscape(accountID)+"/stats")
 	applyStatsParams(req, params)
-	if _, err := req.Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return fetchList[models.DocumentStatsRow](ctx, req)
 }

@@ -85,7 +85,7 @@ func NewTokenSource(config *Config, token *Token, onRefresh func(*Token) error) 
 // context. The context ends a minute after the save starts and carries the
 // values of the context passed to the Token call that started the refresh. Pass
 // it to your storage calls, so that a stalled save gives up and is tried again
-// by the next call instead of keeping the refresh in flight.
+// by the next call, so the refresh does not stay in flight.
 func NewTokenSourceContext(config *Config, token *Token, save func(context.Context, *Token) error) *TokenSource {
 	source := &TokenSource{config: config, save: save}
 	if token != nil {

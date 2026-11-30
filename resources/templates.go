@@ -29,7 +29,6 @@ func NewTemplateResource(httpClient *internal.HTTPClient, accountID string) *Tem
 func (r *TemplateResource) List(ctx context.Context, accountID string, params *models.ListParams) (*models.PaginatedResult[models.Template], error) {
 	accountID = resolveAccountID(accountID, r.accountID)
 
-	var out []models.Template
 	req := r.http.NewRequest(http.MethodGet, "/accounts/"+url.PathEscape(accountID)+"/templates")
 	applyListParams(req, params)
 	if params != nil {
@@ -39,11 +38,7 @@ func (r *TemplateResource) List(ctx context.Context, accountID string, params *m
 		}
 	}
 
-	resp, err := req.Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return paginated(out, resp), nil
+	return fetchPage[models.Template](ctx, req)
 }
 
 // Get returns the authenticated Template detail payload, including roles, pages,
@@ -53,11 +48,6 @@ func (r *TemplateResource) List(ctx context.Context, accountID string, params *m
 func (r *TemplateResource) Get(ctx context.Context, accountID, templateID string) (*models.Template, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
 
-	var out models.Template
 	path := "/accounts/" + url.PathEscape(accountID) + "/templates/" + url.PathEscape(templateID)
-	_, err := r.http.NewRequest(http.MethodGet, path).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.Template](ctx, r.http.NewRequest(http.MethodGet, path))
 }

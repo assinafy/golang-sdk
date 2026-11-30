@@ -1,9 +1,8 @@
 package models
 
-// User describes an account holder. It is returned by the login and social-login
-// responses and also appears as the subject of some webhook events. Not every
-// field is populated in every context — for example is_password_set is emitted
-// for webhook subjects but not by the login endpoints.
+// User describes an account holder. Users.GetSelf returns it, and it appears as
+// the subject of some webhook events. Not every field is populated in every
+// context: is_password_set, for example, is emitted for webhook subjects only.
 type User struct {
 	// ID is the user identifier.
 	ID string `json:"id"`
@@ -28,6 +27,43 @@ type User struct {
 	// ToBeDeletedAt is the nullable scheduled account-deletion date-time.
 	ToBeDeletedAt *Timestamp `json:"to_be_deleted_at,omitempty"`
 }
+
+// NotificationPreference identifies one configurable owner-facing email notification.
+type NotificationPreference string
+
+// Documented notification preference codes.
+const (
+	// NotificationPreferenceDocumentCompleted controls document-completion email.
+	NotificationPreferenceDocumentCompleted NotificationPreference = "DocumentCompleted"
+	// NotificationPreferenceSignerDeclined controls signer-declined email.
+	NotificationPreferenceSignerDeclined NotificationPreference = "SignerDeclined"
+	// NotificationPreferenceDocumentCancelled controls document-cancelled email.
+	NotificationPreferenceDocumentCancelled NotificationPreference = "DocumentCancelled"
+	// NotificationPreferenceDocumentAboutToExpire controls pre-expiration email.
+	NotificationPreferenceDocumentAboutToExpire NotificationPreference = "DocumentAboutToExpire"
+	// NotificationPreferenceDocumentExpired controls document-expired email.
+	NotificationPreferenceDocumentExpired NotificationPreference = "DocumentExpired"
+	// NotificationPreferenceDocumentExpirationReset controls expiration-reset email.
+	NotificationPreferenceDocumentExpirationReset NotificationPreference = "DocumentExpirationReset"
+	// NotificationPreferenceDocumentProcessingFailed controls document-failure email.
+	NotificationPreferenceDocumentProcessingFailed NotificationPreference = "DocumentProcessingFailed"
+	// NotificationPreferenceTemplateProcessingFailed controls template-failure email.
+	NotificationPreferenceTemplateProcessingFailed NotificationPreference = "TemplateProcessingFailed"
+	// NotificationPreferenceSignerWhatsAppFailed controls WhatsApp-failure email.
+	NotificationPreferenceSignerWhatsAppFailed NotificationPreference = "SignerWhatsappFailed"
+	// NotificationPreferenceContractRenewalNotice controls contract notice-period email.
+	NotificationPreferenceContractRenewalNotice NotificationPreference = "ContractRenewalNotice"
+	// NotificationPreferenceContractExpiring controls 45-day and 30-day contract expiry notices.
+	NotificationPreferenceContractExpiring NotificationPreference = "ContractExpiring"
+	// NotificationPreferenceContractExpired controls contract-expired email.
+	NotificationPreferenceContractExpired NotificationPreference = "ContractExpired"
+	// NotificationPreferenceContractRenewed controls automatic contract-renewal email.
+	NotificationPreferenceContractRenewed NotificationPreference = "ContractRenewed"
+)
+
+// NotificationPreferences maps notification codes to whether their email is enabled.
+// Update requests may contain only the keys to change; responses contain all preferences.
+type NotificationPreferences map[NotificationPreference]bool
 
 // PushPreferences maps notification codes to phone push delivery settings.
 // Responses include every code; updates merge only supplied keys and do not

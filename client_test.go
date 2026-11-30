@@ -37,7 +37,7 @@ func TestNewClient(t *testing.T) {
 			}
 			if c.Documents == nil || c.Contracts == nil || c.Envelopes == nil || c.Embed == nil || c.ScheduledSends == nil || c.Signers == nil || c.Assignments == nil ||
 				c.Webhooks == nil || c.Templates == nil || c.Fields == nil ||
-				c.Authentication == nil || c.PublicDocuments == nil || c.SignerDocuments == nil ||
+				c.PublicDocuments == nil || c.SignerDocuments == nil ||
 				c.Accounts == nil || c.Users == nil || c.Tags == nil {
 				t.Errorf("missing resource: %+v", c)
 			}

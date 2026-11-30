@@ -24,6 +24,12 @@ var ErrDigitalCertificateRequiresVirtual = fmt.Errorf("%w: DigitalCertificate si
 // rejected before the destination received it.
 var ErrUnsafeRedirect = stderrors.New("assinafy: refused unsafe cross-origin redirect")
 
+// ErrRefreshIndeterminate identifies an OAuth refresh whose outcome is unknown:
+// the server may have rotated the refresh token and retired the one sent.
+// IsRetryable reports false for it; oauth.ErrRefreshIndeterminate is the same
+// value.
+var ErrRefreshIndeterminate = stderrors.New("assinafy/oauth: refresh outcome unknown; the refresh token may have been retired")
+
 // DeletionRestriction describes one account-deletion blocker returned by the API.
 type DeletionRestriction struct {
 	// Code is ActivePaidSubscription or PendingDocuments.
@@ -203,9 +209,12 @@ func IsStatusCode(err error, code int) bool {
 	return stderrors.As(err, &apiErr) && apiErr != nil && apiErr.StatusCode == code
 }
 
-// IsRetryable reports whether err represents a transient failure (HTTP 429 or 5xx).
+// IsRetryable reports whether err represents a transient failure: HTTP 429 or
+// 5xx, or a transport failure (*NetworkError). Cancellation, an unsafe redirect
+// and ErrRefreshIndeterminate are never retryable.
 func IsRetryable(err error) bool {
-	if stderrors.Is(err, context.Canceled) || stderrors.Is(err, context.DeadlineExceeded) || stderrors.Is(err, ErrUnsafeRedirect) {
+	if stderrors.Is(err, context.Canceled) || stderrors.Is(err, context.DeadlineExceeded) ||
+		stderrors.Is(err, ErrUnsafeRedirect) || stderrors.Is(err, ErrRefreshIndeterminate) {
 		return false
 	}
 	var apiErr *APIError

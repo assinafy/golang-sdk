@@ -88,12 +88,8 @@ func (r *PublicDocumentResource) SendToken(ctx context.Context, documentID strin
 		return nil, fmt.Errorf("%w: send-token channel %q is not supported; use %q", sdkerrors.ErrInvalidInput, req.Channel, models.SendTokenChannelEmail)
 	}
 
-	var out models.SendDocumentTokenResult
 	path := "/public/documents/" + url.PathEscape(documentID) + "/send-token"
-	if _, err := r.http.NewRequest(http.MethodPut, path).WithoutAuth().WithBody(req).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.SendDocumentTokenResult](ctx, r.http.NewRequest(http.MethodPut, path).WithoutAuth().WithBody(req))
 }
 
 // SendTokenByEmail resends the existing invitation to the signer whose email is
@@ -109,6 +105,8 @@ func (r *PublicDocumentResource) SendTokenByEmail(ctx context.Context, documentI
 // SendTokenWithRequest behaves like SendToken but returns only the error.
 //
 // PUT /public/documents/{document_id}/send-token.
+//
+// Deprecated: use SendToken.
 func (r *PublicDocumentResource) SendTokenWithRequest(ctx context.Context, documentID string, body *models.SendDocumentTokenRequest) error {
 	_, err := r.SendToken(ctx, documentID, body)
 	return err

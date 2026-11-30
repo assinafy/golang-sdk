@@ -34,45 +34,36 @@ type CreateTagRequest struct {
 
 // MarshalJSON preserves the API's omitted, null, and string color states.
 func (r CreateTagRequest) MarshalJSON() ([]byte, error) {
-	m := map[string]any{"name": r.Name}
-	switch {
-	case r.ClearColor:
-		m["color"] = nil
-	case r.Color != nil:
-		m["color"] = *r.Color
-	}
-	return json.Marshal(m)
+	type plain CreateTagRequest
+	return json.Marshal(struct {
+		plain
+		Color *Nullable[string] `json:"color,omitempty"`
+	}{plain(r), tristate(r.Color, r.ClearColor)})
 }
 
 // UpdateTagRequest is the body for PUT /accounts/{account_id}/tags/{tag_id}.
 // An omitted field leaves the corresponding attribute unchanged.
 type UpdateTagRequest struct {
 	// Name renames the tag. Nil leaves the name unchanged.
-	Name *string
+	Name *string `json:"name,omitempty"`
 	// Color sets the tag's hex color (6 characters, with or without a leading
 	// "#"). Nil leaves the color unchanged. To remove an existing color, set
-	// ClearColor instead of Color.
-	Color *string
+	// ClearColor.
+	Color *string `json:"color,omitempty"`
 	// ClearColor, when true, sends color:null to clear the tag's color. It takes
 	// precedence over Color.
-	ClearColor bool
+	ClearColor bool `json:"-"`
 }
 
 // MarshalJSON encodes only the attributes that should change, honouring the
 // three states the API distinguishes for color: omitted (leave unchanged), null
 // (clear), and a hex string (set).
 func (r UpdateTagRequest) MarshalJSON() ([]byte, error) {
-	m := make(map[string]any, 2)
-	if r.Name != nil {
-		m["name"] = *r.Name
-	}
-	switch {
-	case r.ClearColor:
-		m["color"] = nil
-	case r.Color != nil:
-		m["color"] = *r.Color
-	}
-	return json.Marshal(m)
+	type plain UpdateTagRequest
+	return json.Marshal(struct {
+		plain
+		Color *Nullable[string] `json:"color,omitempty"`
+	}{plain(r), tristate(r.Color, r.ClearColor)})
 }
 
 // SetDocumentTagsRequest is the body for the replace (PUT) and append (POST)

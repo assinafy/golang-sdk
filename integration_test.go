@@ -3,11 +3,14 @@ package assinafy
 import (
 	"bytes"
 	"context"
+	"errors"
 	"image"
 	"image/color"
 	"image/png"
+	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -53,6 +56,29 @@ func uploadReadyDoc(ctx context.Context, t *testing.T, c *Client, accountID stri
 	return nil
 }
 
+// skipIfPlanGated skips a live test that the workspace plan refuses: a 403,
+// such as a second workspace on a free plan, or the free plan's daily signer
+// e-mail limit (429 FreePlanEmailLimit).
+func skipIfPlanGated(t *testing.T, err error) {
+	t.Helper()
+	var apiErr *sdkerrors.APIError
+	if errors.As(err, &apiErr) && (apiErr.StatusCode == http.StatusForbidden || apiErr.Code == "FreePlanEmailLimit") {
+		t.Skipf("the workspace plan refuses this flow: %v", err)
+	}
+}
+
+// integrationAddress returns a unique plus-address on the domain of
+// ASSINAFY_TEST_EMAIL_PRIMARY. The API refuses undeliverable signer addresses
+// with 400 InvalidEmail; creating a contact sends no message.
+func integrationAddress(t *testing.T, tag string) string {
+	t.Helper()
+	local, domain, ok := strings.Cut(strings.TrimSpace(os.Getenv("ASSINAFY_TEST_EMAIL_PRIMARY")), "@")
+	if !ok || local == "" || domain == "" {
+		t.Skip("set ASSINAFY_TEST_EMAIL_PRIMARY to a deliverable address for signer contacts")
+	}
+	return local + "+" + tag + "-" + strconv.FormatInt(time.Now().UnixNano(), 36) + "@" + domain
+}
+
 func skipIfSandboxRouteIsUnavailable(t *testing.T, err error) {
 	t.Helper()
 	if os.Getenv("ASSINAFY_ALLOW_MISSING_DOCUMENTED_ROUTES") != "1" {
@@ -63,7 +89,7 @@ func skipIfSandboxRouteIsUnavailable(t *testing.T, err error) {
 		baseURL = SandboxBaseURL
 	}
 	if strings.TrimRight(baseURL, "/") == SandboxBaseURL && sdkerrors.IsStatusCode(err, 404) {
-		t.Skipf("current sandbox deployment does not expose this documented route: %v", err)
+		t.Skipf("the test environment does not expose this documented route: %v", err)
 	}
 }
 
@@ -94,8 +120,8 @@ func onePixelPNG(t *testing.T) []byte {
 // skipped unless explicitly enabled and credentials are present, so ordinary
 // unit-test runs cannot mutate an account accidentally.
 //
-// ASSINAFY_BASE_URL optionally overrides the API base URL and defaults to the
-// sandbox. Production requires ASSINAFY_RUN_PRODUCTION_TESTS=1 because these
+// ASSINAFY_BASE_URL optionally overrides the API base URL and defaults to
+// SandboxBaseURL. Production requires ASSINAFY_RUN_PRODUCTION_TESTS=1 because these
 // tests create, update, send, and delete real resources.
 func integrationClient(t *testing.T) (*Client, string) {
 	t.Helper()
@@ -118,8 +144,8 @@ func integrationClient(t *testing.T) (*Client, string) {
 		APIKey:    apiKey,
 		AccountID: accountID,
 		BaseURL:   baseURL,
-		// 60s tolerates cold-start latency on the first request to the sandbox
-		// (Cloudflare/origin warm-up) that occasionally exceeds a tighter timeout.
+		// 60s tolerates cold-start latency on the first request (edge and origin
+		// warm-up) that occasionally exceeds a tighter timeout.
 		Timeout: 60 * time.Second,
 	})
 	if err != nil {

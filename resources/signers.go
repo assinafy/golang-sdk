@@ -33,13 +33,8 @@ func NewSignerResource(httpClient *internal.HTTPClient, accountID string) *Signe
 func (r *SignerResource) Create(ctx context.Context, accountID string, body *models.CreateSignerRequest) (*models.Signer, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
 
-	var out models.Signer
 	path := "/accounts/" + url.PathEscape(accountID) + "/signers"
-	_, err := r.http.NewRequest(http.MethodPost, path).WithBody(body).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.Signer](ctx, r.http.NewRequest(http.MethodPost, path).WithBody(body))
 }
 
 // List returns Signer payloads and X-Pagination metadata using ListParams. Sort
@@ -50,15 +45,10 @@ func (r *SignerResource) Create(ctx context.Context, accountID string, body *mod
 func (r *SignerResource) List(ctx context.Context, accountID string, params *models.ListParams) (*models.PaginatedResult[models.Signer], error) {
 	accountID = resolveAccountID(accountID, r.accountID)
 
-	var out []models.Signer
 	req := r.http.NewRequest(http.MethodGet, "/accounts/"+url.PathEscape(accountID)+"/signers")
 	applyListParams(req, params)
 
-	resp, err := req.Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return paginated(out, resp), nil
+	return fetchPage[models.Signer](ctx, req)
 }
 
 // Get returns one authenticated Signer payload. An empty accountID uses the
@@ -67,13 +57,8 @@ func (r *SignerResource) List(ctx context.Context, accountID string, params *mod
 func (r *SignerResource) Get(ctx context.Context, accountID, signerID string) (*models.Signer, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
 
-	var out models.Signer
 	path := "/accounts/" + url.PathEscape(accountID) + "/signers/" + url.PathEscape(signerID)
-	_, err := r.http.NewRequest(http.MethodGet, path).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.Signer](ctx, r.http.NewRequest(http.MethodGet, path))
 }
 
 // Update sends UpdateSignerRequest and returns the updated Signer. It requires
@@ -83,13 +68,8 @@ func (r *SignerResource) Get(ctx context.Context, accountID, signerID string) (*
 func (r *SignerResource) Update(ctx context.Context, accountID, signerID string, body *models.UpdateSignerRequest) (*models.Signer, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
 
-	var out models.Signer
 	path := "/accounts/" + url.PathEscape(accountID) + "/signers/" + url.PathEscape(signerID)
-	_, err := r.http.NewRequest(http.MethodPut, path).WithBody(body).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.Signer](ctx, r.http.NewRequest(http.MethodPut, path).WithBody(body))
 }
 
 // Delete removes an authenticated workspace signer and returns only error,
@@ -108,26 +88,15 @@ func (r *SignerResource) Delete(ctx context.Context, accountID, signerID string)
 // including saved-signature flags, without requiring a client credential.
 // GET /signers/self.
 func (r *SignerResource) GetSelf(ctx context.Context, signerAccessCode string) (*models.Signer, error) {
-	var out models.Signer
-	_, err := r.http.NewRequest(http.MethodGet, "/signers/self").
-		WithSignerAccessCode(signerAccessCode).
-		Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.Signer](ctx, r.http.NewRequest(http.MethodGet, "/signers/self").
+		WithSignerAccessCode(signerAccessCode))
 }
 
 // GetTheme returns the sending workspace's branding using only the signer code.
 // Available before verification and after the document is deleted.
 // GET /sign/theme.
 func (r *SignerResource) GetTheme(ctx context.Context, signerAccessCode string) (*models.AccountTheme, error) {
-	var out models.AccountTheme
-	_, err := r.http.NewRequest(http.MethodGet, "/sign/theme").WithSignerAccessCode(signerAccessCode).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.AccountTheme](ctx, r.http.NewRequest(http.MethodGet, "/sign/theme").WithSignerAccessCode(signerAccessCode))
 }
 
 // DownloadLogo returns the workspace logo using only the signer code. An absent
@@ -143,13 +112,8 @@ func (r *SignerResource) DownloadLogo(ctx context.Context, signerAccessCode stri
 // review. Declined or Abandoned requires a new document and assignment.
 // GET /signers/identity-verification.
 func (r *SignerResource) GetIdentityVerification(ctx context.Context, signerAccessCode string) (*models.IdentityVerificationStatus, error) {
-	var out models.IdentityVerificationStatus
-	_, err := r.http.NewRequest(http.MethodGet, "/signers/identity-verification").
-		WithSignerAccessCode(signerAccessCode).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.IdentityVerificationStatus](ctx, r.http.NewRequest(http.MethodGet, "/signers/identity-verification").
+		WithSignerAccessCode(signerAccessCode))
 }
 
 // StartIdentityVerification authenticates only with signerAccessCode, records
@@ -163,13 +127,8 @@ func (r *SignerResource) StartIdentityVerification(ctx context.Context, signerAc
 	if body == nil || !body.Consent {
 		return nil, fmt.Errorf("%w: explicit biometric-processing consent is required", sdkerrors.ErrInvalidInput)
 	}
-	var out models.IdentityVerificationSession
-	_, err := r.http.NewRequest(http.MethodPost, "/signers/identity-verification").
-		WithSignerAccessCode(signerAccessCode).WithBody(body).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.IdentityVerificationSession](ctx, r.http.NewRequest(http.MethodPost, "/signers/identity-verification").
+		WithSignerAccessCode(signerAccessCode).WithBody(body))
 }
 
 // AcceptTerms authenticates with signerAccessCode and records terms acceptance.
@@ -268,15 +227,18 @@ func (r *SignerResource) confirmData(ctx context.Context, documentID, signerAcce
 // stored image when certificated, including documents already signed.
 // POST /signature.
 func (r *SignerResource) UploadSignature(ctx context.Context, signerAccessCode, signatureType string, image []byte) error {
-	if err := validateSignatureImage(image); err != nil {
+	contentType, err := validateSignatureImage(image)
+	if err != nil {
 		return err
 	}
-	return r.uploadSignature(ctx, signerAccessCode, signatureType, nil, http.DetectContentType(image), image)
+	return r.uploadSignature(ctx, signerAccessCode, signatureType, nil, contentType, image)
 }
 
 // UploadSignatureWithContentType authenticates with signerAccessCode and sends
 // raw image bytes with a caller-selected content type. The API accepts PNG and JPEG.
 // POST /signature.
+//
+// Deprecated: use UploadSignature, which detects PNG or JPEG.
 func (r *SignerResource) UploadSignatureWithContentType(ctx context.Context, signerAccessCode, signatureType, contentType string, image []byte) error {
 	return r.uploadSignature(ctx, signerAccessCode, signatureType, nil, contentType, image)
 }
@@ -286,17 +248,19 @@ func (r *SignerResource) UploadSignatureWithContentType(ctx context.Context, sig
 // signerAccessCode and returns an envelope-only success.
 // POST /signature?type={type}&reuse={value}.
 func (r *SignerResource) UploadSignatureWithReuse(ctx context.Context, signerAccessCode, signatureType string, reuse bool, image []byte) error {
-	if err := validateSignatureImage(image); err != nil {
+	contentType, err := validateSignatureImage(image)
+	if err != nil {
 		return err
 	}
-	return r.uploadSignature(ctx, signerAccessCode, signatureType, &reuse, http.DetectContentType(image), image)
+	return r.uploadSignature(ctx, signerAccessCode, signatureType, &reuse, contentType, image)
 }
 
-func validateSignatureImage(image []byte) error {
-	if contentType := http.DetectContentType(image); contentType != "image/png" && contentType != "image/jpeg" {
-		return fmt.Errorf("%w: signature image must be PNG or JPEG", sdkerrors.ErrInvalidInput)
+func validateSignatureImage(image []byte) (string, error) {
+	contentType := http.DetectContentType(image)
+	if contentType != "image/png" && contentType != "image/jpeg" {
+		return "", fmt.Errorf("%w: signature image must be PNG or JPEG", sdkerrors.ErrInvalidInput)
 	}
-	return nil
+	return contentType, nil
 }
 
 func (r *SignerResource) uploadSignature(ctx context.Context, signerAccessCode, signatureType string, reuse *bool, contentType string, image []byte) error {
@@ -320,25 +284,19 @@ func (r *SignerResource) uploadSignature(ctx context.Context, signerAccessCode, 
 // Those signers cannot use AssignmentResource.Sign, which rejects them with a
 // 400; their signature is produced by this two-step exchange instead. Before it
 // can run, the signer must have confirmed their data and accepted the terms,
-// which one call to ConfirmDataAndGet can do together. Hand the returned token
+// which one call to ConfirmData with HasAcceptedTerms set can do together. Hand the returned token
 // to the browser's Web PKI extension, which signs it with the signer's A1 or A3
 // certificate, then call CompleteCertificateSignature. Once the document
 // closes, its "pades" artifact carries the qualified signature.
 //
 // POST /signers/certificate/start.
 //
-// The route exists in production and sandbox but Assinafy publishes no schema
+// The route is served, but Assinafy publishes no schema
 // for it, so its request and response shapes are not covered by the OpenAPI
 // description and may change without a version bump.
 func (r *SignerResource) StartCertificateSignature(ctx context.Context, signerAccessCode string) (*models.StartCertificateSignatureResult, error) {
-	var out models.StartCertificateSignatureResult
-	_, err := r.http.NewRequest(http.MethodPost, "/signers/certificate/start").
-		WithSignerAccessCode(signerAccessCode).
-		Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.StartCertificateSignatureResult](ctx, r.http.NewRequest(http.MethodPost, "/signers/certificate/start").
+		WithSignerAccessCode(signerAccessCode))
 }
 
 // CompleteCertificateSignature finishes the ICP-Brasil handshake started by
@@ -352,15 +310,9 @@ func (r *SignerResource) StartCertificateSignature(ctx context.Context, signerAc
 // models.CompleteCertificateSignatureRequest.Extra to send any field a
 // deployment expects beyond the documented ones.
 func (r *SignerResource) CompleteCertificateSignature(ctx context.Context, signerAccessCode string, body *models.CompleteCertificateSignatureRequest) (*models.CompleteCertificateSignatureResult, error) {
-	var out models.CompleteCertificateSignatureResult
-	_, err := r.http.NewRequest(http.MethodPost, "/signers/certificate/complete").
+	return fetch[models.CompleteCertificateSignatureResult](ctx, r.http.NewRequest(http.MethodPost, "/signers/certificate/complete").
 		WithSignerAccessCode(signerAccessCode).
-		WithBody(body).
-		Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+		WithBody(body))
 }
 
 // DownloadSignature authenticates with signerAccessCode and returns raw bytes for

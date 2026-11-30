@@ -59,7 +59,7 @@ type Payload map[string]any
 
 // UnmarshalJSON decodes an object as a map, and `null` or an empty array as
 // a nil map. A non-empty JSON array is treated as a decoding error so
-// surprising upstream changes surface instead of being silently dropped.
+// surprising upstream changes surface as errors and are never silently dropped.
 func (p *Payload) UnmarshalJSON(data []byte) error {
 	trimmed := bytes.TrimSpace(data)
 	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
@@ -91,4 +91,31 @@ func (p Payload) MarshalJSON() ([]byte, error) {
 		return []byte("null"), nil
 	}
 	return json.Marshal(map[string]any(p))
+}
+
+// Nullable is a nullable request field. A nil *Nullable omits the field, an
+// empty Nullable sends null, and NullableValue sends a value, including false
+// or zero. Construct fields in Go; this encoder does not support decoding
+// persisted request JSON. Keep encoded JSON bytes when persisting a request.
+type Nullable[T any] struct {
+	// Value is the value to send; nil sends JSON null.
+	Value *T
+}
+
+// NullableValue constructs a request field containing value.
+func NullableValue[T any](value T) *Nullable[T] { return &Nullable[T]{Value: &value} }
+
+// MarshalJSON encodes the value or an explicit JSON null.
+func (n Nullable[T]) MarshalJSON() ([]byte, error) { return json.Marshal(n.Value) }
+
+// tristate encodes a request field the API reads in three states: nil value
+// omits it, clear sends null, and otherwise value is sent.
+func tristate[T any](value *T, clear bool) *Nullable[T] {
+	switch {
+	case clear:
+		return &Nullable[T]{}
+	case value != nil:
+		return &Nullable[T]{Value: value}
+	}
+	return nil
 }

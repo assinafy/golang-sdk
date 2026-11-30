@@ -167,16 +167,15 @@ func TestHTTPClientRejectsInvalidPathsBeforeSending(t *testing.T) {
 func TestHTTPClientRejectsInvalidMultipartInputs(t *testing.T) {
 	client := NewHTTPClient("https://example.test", "key", "", time.Second)
 	for _, tc := range []struct {
-		name, path, field, fileName string
-		content                     []byte
+		name, path, fileName string
+		content              []byte
 	}{
-		{name: "path", path: "/accounts//documents", field: "file", fileName: "a.pdf", content: []byte("x")},
-		{name: "field", path: "/accounts/a/documents", field: " ", fileName: "a.pdf", content: []byte("x")},
-		{name: "file name", path: "/accounts/a/documents", field: "file", fileName: " ", content: []byte("x")},
-		{name: "content", path: "/accounts/a/documents", field: "file", fileName: "a.pdf"},
+		{name: "path", path: "/accounts//documents", fileName: "a.pdf", content: []byte("x")},
+		{name: "file name", path: "/accounts/a/documents", fileName: " ", content: []byte("x")},
+		{name: "content", path: "/accounts/a/documents", fileName: "a.pdf"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := client.UploadMultipart(context.Background(), tc.path, tc.field, tc.fileName, tc.content, nil, nil); !errors.Is(err, sdkerrors.ErrInvalidInput) {
+			if _, err := client.UploadMultipart(context.Background(), tc.path, tc.fileName, tc.content, nil, nil); !errors.Is(err, sdkerrors.ErrInvalidInput) {
 				t.Fatalf("error = %v", err)
 			}
 		})
@@ -248,9 +247,9 @@ func TestHTTPClientOmitsConfiguredAuth(t *testing.T) {
 	if _, err := client.NewRequest(http.MethodGet, "/public").WithoutAuth().Execute(context.Background(), nil); err != nil {
 		t.Fatalf("WithoutAuth: %v", err)
 	}
-	got, err := client.DownloadUnauthenticated(context.Background(), "/download", nil)
+	got, err := client.DownloadUnauthenticatedNoRedirect(context.Background(), "/download")
 	if err != nil || string(got) != "file" {
-		t.Fatalf("DownloadUnauthenticated = %q, %v", got, err)
+		t.Fatalf("DownloadUnauthenticatedNoRedirect = %q, %v", got, err)
 	}
 }
 
@@ -346,7 +345,7 @@ func TestHTTPClientRedactsSignerCodeFromNetworkErrors(t *testing.T) {
 			return err
 		}},
 		{"download", func(ctx context.Context) error {
-			_, err := client.DownloadUnauthenticated(ctx, "/signature/signature", map[string]string{"signer-access-code": secret})
+			_, err := client.DownloadAsSigner(ctx, "/signature/signature", secret)
 			return err
 		}},
 	} {
@@ -776,7 +775,7 @@ func TestHTTPClientUploadMultipart(t *testing.T) {
 	var result struct {
 		ID string `json:"id"`
 	}
-	_, err := client.UploadMultipart(context.Background(), "/accounts/a/documents", "file", "contract.pdf", []byte("PDF"), map[string]string{"name": "contract.pdf"}, &result)
+	_, err := client.UploadMultipart(context.Background(), "/accounts/a/documents", "contract.pdf", []byte("PDF"), map[string]string{"name": "contract.pdf"}, &result)
 	if err != nil || result.ID != "doc1" {
 		t.Fatalf("UploadMultipart result = %+v, error = %v", result, err)
 	}
@@ -867,7 +866,7 @@ func TestTokenSourceAuthenticatesEveryRequestShape(t *testing.T) {
 	if _, err := client.NewRequest(http.MethodGet, "/a").Execute(ctx, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := client.UploadMultipart(ctx, "/b", "file", "f.pdf", []byte("%PDF-1.4"), nil, nil); err != nil {
+	if _, err := client.UploadMultipart(ctx, "/b", "f.pdf", []byte("%PDF-1.4"), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := client.Download(ctx, "/c", nil); err != nil {
@@ -900,7 +899,7 @@ func TestTokenSourceIsSkippedForUnauthenticatedRequests(t *testing.T) {
 	if _, err := client.NewRequest(http.MethodGet, "/public").WithoutAuth().Execute(ctx, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := client.DownloadUnauthenticated(ctx, "/public", nil); err != nil {
+	if _, err := client.DownloadUnauthenticatedNoRedirect(ctx, "/public"); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -920,7 +919,7 @@ func TestTokenSourceFailureStopsTheRequest(t *testing.T) {
 	if _, err := client.NewRequest(http.MethodGet, "/a").Execute(ctx, nil); !errors.Is(err, tokenErr) {
 		t.Errorf("JSON request err = %v", err)
 	}
-	if _, err := client.UploadMultipart(ctx, "/b", "file", "f.pdf", []byte("%PDF-1.4"), nil, nil); !errors.Is(err, tokenErr) {
+	if _, err := client.UploadMultipart(ctx, "/b", "f.pdf", []byte("%PDF-1.4"), nil, nil); !errors.Is(err, tokenErr) {
 		t.Errorf("upload err = %v", err)
 	}
 	if _, err := client.Download(ctx, "/c", nil); !errors.Is(err, tokenErr) {

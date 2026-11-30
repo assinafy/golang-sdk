@@ -1,9 +1,9 @@
 package resources
 
 import (
-	"bytes"
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
@@ -30,9 +30,12 @@ func NewDocumentResource(httpClient *internal.HTTPClient, accountID string) *Doc
 }
 
 // Upload sends fileContent as the required multipart "file" part and returns the
-// created Document. The SDK also sends fileName as a compatibility "name" part
-// plus optional metadata fields. It requires client authentication; an empty
-// accountID uses the default. Processing continues asynchronously after response.
+// created Document. The file is a PDF, or a DOC, DOCX or ODT text document that
+// the API converts to PDF; at most 25 MB and 2,000 pages. The SDK checks the
+// name and size locally and the API validates the format. The SDK also sends
+// fileName as a compatibility "name" part plus optional metadata fields. It
+// requires client authentication; an empty accountID uses the default.
+// Processing continues asynchronously after the response.
 // POST /accounts/{account_id}/documents.
 func (r *DocumentResource) Upload(ctx context.Context, accountID string, fileContent []byte, fileName string, metadata map[string]string) (*models.Document, error) {
 	if err := validateDocumentUpload(fileContent, fileName); err != nil {
@@ -41,13 +44,11 @@ func (r *DocumentResource) Upload(ctx context.Context, accountID string, fileCon
 	accountID = resolveAccountID(accountID, r.accountID)
 
 	form := map[string]string{"name": fileName}
-	for k, v := range metadata {
-		form[k] = v
-	}
+	maps.Copy(form, metadata)
 
 	var doc models.Document
 	path := "/accounts/" + url.PathEscape(accountID) + "/documents"
-	if _, err := r.http.UploadMultipart(ctx, path, "file", fileName, fileContent, form, &doc); err != nil {
+	if _, err := r.http.UploadMultipart(ctx, path, fileName, fileContent, form, &doc); err != nil {
 		return nil, err
 	}
 	return &doc, nil
@@ -62,13 +63,6 @@ func validateDocumentUpload(fileContent []byte, fileName string) error {
 	}
 	if len(fileContent) > maxDocumentSize {
 		return fmt.Errorf("%w: document exceeds the 25 MB API limit", sdkerrors.ErrInvalidInput)
-	}
-	header := fileContent
-	if len(header) > 1024 {
-		header = header[:1024]
-	}
-	if !bytes.Contains(header, []byte("%PDF-")) {
-		return fmt.Errorf("%w: document is not a PDF", sdkerrors.ErrInvalidInput)
 	}
 	return nil
 }
@@ -95,7 +89,6 @@ func (r *DocumentResource) Search(ctx context.Context, accountID string, params 
 func (r *DocumentResource) listDocuments(ctx context.Context, accountID, suffix string, params *models.ListParams) (*models.PaginatedResult[models.Document], error) {
 	accountID = resolveAccountID(accountID, r.accountID)
 
-	var docs []models.Document
 	req := r.http.NewRequest(http.MethodGet, "/accounts/"+url.PathEscape(accountID)+suffix)
 	applyListParams(req, params)
 	if params != nil {
@@ -107,11 +100,7 @@ func (r *DocumentResource) listDocuments(ctx context.Context, accountID, suffix 
 		}
 	}
 
-	resp, err := req.Execute(ctx, &docs)
-	if err != nil {
-		return nil, err
-	}
-	return paginated(docs, resp), nil
+	return fetchPage[models.Document](ctx, req)
 }
 
 // Get returns the authenticated Document payload for documentID.
@@ -123,21 +112,28 @@ func (r *DocumentResource) Get(ctx context.Context, documentID string) (*models.
 // GetWithParams returns the authenticated document with optional envelope details.
 // GET /documents/{document_id}.
 func (r *DocumentResource) GetWithParams(ctx context.Context, documentID string, params *models.DocumentGetParams) (*models.Document, error) {
-	var doc models.Document
 	req := r.http.NewRequest(http.MethodGet, "/documents/"+url.PathEscape(documentID))
 	if params != nil {
 		req.WithQuery("expand", params.Expand)
 	}
-	_, err := req.Execute(ctx, &doc)
-	if err != nil {
-		return nil, err
-	}
-	return &doc, nil
+	return fetch[models.Document](ctx, req)
+}
+
+// Cancel uses client authentication to cancel a pending_signature or
+// pending_identity_review document and returns it as rejected_by_user. Signers
+// and owner are notified; the document, files and history are kept. Another
+// status answers 400. A document every signer has signed answers 409
+// DocumentClosed, and one in an open envelope answers 409 EnvelopeOpen: cancel
+// the envelope or take the document out of it instead.
+// PUT /documents/{document_id}/cancel.
+func (r *DocumentResource) Cancel(ctx context.Context, documentID string) (*models.Document, error) {
+	return fetch[models.Document](ctx, r.http.NewRequest(http.MethodPut, "/documents/"+url.PathEscape(documentID)+"/cancel"))
 }
 
 // Delete permanently removes an authenticated, deletable document and returns
-// only error, discarding the documented empty data array. A non-deletable
-// lifecycle state produces an API error.
+// only error, discarding the documented empty data array. A document out for
+// signature is cancelled first, as Cancel does. A non-deletable lifecycle state
+// produces an API error.
 // DELETE /documents/{document_id}.
 func (r *DocumentResource) Delete(ctx context.Context, documentID string) error {
 	_, err := r.http.NewRequest(http.MethodDelete, "/documents/"+url.PathEscape(documentID)).Execute(ctx, nil)
@@ -153,14 +149,9 @@ func (r *DocumentResource) Delete(ctx context.Context, documentID string) error 
 // with dashes).
 // PATCH /documents/{document_id}.
 func (r *DocumentResource) Rename(ctx context.Context, documentID, name string) (*models.Document, error) {
-	var out models.Document
 	path := "/documents/" + url.PathEscape(documentID)
-	if _, err := r.http.NewRequest(http.MethodPatch, path).
-		WithBody(models.RenameDocumentRequest{Name: name}).
-		Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.Document](ctx, r.http.NewRequest(http.MethodPatch, path).
+		WithBody(models.RenameDocumentRequest{Name: name}))
 }
 
 // Activities returns the authenticated document's first page of activities,
@@ -180,18 +171,13 @@ func (r *DocumentResource) Activities(ctx context.Context, documentID string) ([
 // first) or -id (newest first). Other ListParams filters do not apply.
 // GET /documents/{document_id}/activities.
 func (r *DocumentResource) ActivitiesWithParams(ctx context.Context, documentID string, params *models.ListParams) (*models.PaginatedResult[models.DocumentActivity], error) {
-	var out []models.DocumentActivity
 	req := r.http.NewRequest(http.MethodGet, "/documents/"+url.PathEscape(documentID)+"/activities")
 	if params != nil {
 		p := *params
 		p.Search = ""
 		applyListParams(req, &p)
 	}
-	resp, err := req.Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return paginated(out, resp), nil
+	return fetchPage[models.DocumentActivity](ctx, req)
 }
 
 // Download returns raw bytes for the authenticated document artifact named by
@@ -240,12 +226,7 @@ func (r *DocumentResource) DownloadPageWithArtifact(ctx context.Context, documen
 // the API's verification payload or error response.
 // GET /documents/{signature_hash}/verify.
 func (r *DocumentResource) Verify(ctx context.Context, signatureHash string) (*models.VerifyDocumentResult, error) {
-	var out models.VerifyDocumentResult
-	_, err := r.http.NewRequest(http.MethodGet, "/documents/"+url.PathEscape(signatureHash)+"/verify").WithoutAuth().Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.VerifyDocumentResult](ctx, r.http.NewRequest(http.MethodGet, "/documents/"+url.PathEscape(signatureHash)+"/verify").WithoutAuth())
 }
 
 // CreateFromTemplate sends CreateDocumentFromTemplateOptions with the required
@@ -271,17 +252,12 @@ func (r *DocumentResource) CreateFromTemplate(ctx context.Context, accountID, te
 		body.Signers = nonNil(signers)
 	}
 
-	var out models.Document
 	path := "/accounts/" + url.PathEscape(accountID) + "/templates/" + url.PathEscape(templateID) + "/documents"
 	req := r.http.NewRequest(http.MethodPost, path).WithBody(body)
 	if body.IdempotencyKey != "" {
 		req.WithHeader("Idempotency-Key", body.IdempotencyKey)
 	}
-	_, err := req.Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.Document](ctx, req)
 }
 
 // EstimateCostFromTemplate sends the required TemplateSigner list and returns a
@@ -311,14 +287,9 @@ func (r *DocumentResource) EstimateCostFromTemplate(ctx context.Context, account
 		}
 	}
 
-	var out models.CostEstimate
 	body := map[string]any{"signers": estimateSigners}
 	path := "/accounts/" + url.PathEscape(accountID) + "/templates/" + url.PathEscape(templateID) + "/documents/estimate-cost"
-	_, err := r.http.NewRequest(http.MethodPost, path).WithBody(body).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.CostEstimate](ctx, r.http.NewRequest(http.MethodPost, path).WithBody(body))
 }
 
 func (r *DocumentResource) requireVirtualTemplateCertificate(ctx context.Context, accountID, templateID string, signers []models.TemplateSigner) error {
@@ -367,12 +338,8 @@ func (r *DocumentResource) requireVirtualTemplateCertificate(ctx context.Context
 func (r *DocumentResource) ListTags(ctx context.Context, accountID, documentID string) ([]models.Tag, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
 
-	var out []models.Tag
 	path := "/accounts/" + url.PathEscape(accountID) + "/documents/" + url.PathEscape(documentID) + "/tags"
-	if _, err := r.http.NewRequest(http.MethodGet, path).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return fetchList[models.Tag](ctx, r.http.NewRequest(http.MethodGet, path))
 }
 
 // ReplaceTags replaces a document's tag set with the provided tag IDs and
@@ -395,16 +362,8 @@ func (r *DocumentResource) AppendTags(ctx context.Context, accountID, documentID
 
 func (r *DocumentResource) writeTags(ctx context.Context, method, accountID, documentID string, tags []string) ([]models.Tag, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
-	if tags == nil {
-		tags = []string{}
-	}
-
-	var out []models.Tag
 	path := "/accounts/" + url.PathEscape(accountID) + "/documents/" + url.PathEscape(documentID) + "/tags"
-	if _, err := r.http.NewRequest(method, path).WithBody(models.SetDocumentTagsRequest{Tags: tags}).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return fetchList[models.Tag](ctx, r.http.NewRequest(method, path).WithBody(models.SetDocumentTagsRequest{Tags: nonNil(tags)}))
 }
 
 // DetachTag detaches a single tag from a document. The tag itself is not
@@ -437,12 +396,7 @@ func (r *DocumentResource) detachTag(ctx context.Context, accountID, documentID,
 // ListStatuses returns the authenticated endpoint's DocumentStatusInfo payloads.
 // GET /documents/statuses.
 func (r *DocumentResource) ListStatuses(ctx context.Context) ([]models.DocumentStatusInfo, error) {
-	var out []models.DocumentStatusInfo
-	_, err := r.http.NewRequest(http.MethodGet, "/documents/statuses").Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
+	return fetchList[models.DocumentStatusInfo](ctx, r.http.NewRequest(http.MethodGet, "/documents/statuses"))
 }
 
 // ListWatchers returns the document's watcher contacts in their configured order,
@@ -450,12 +404,8 @@ func (r *DocumentResource) ListStatuses(ctx context.Context) ([]models.DocumentS
 // third-party OAuth applications cannot read watchers.
 // GET /documents/{document_id}/watchers.
 func (r *DocumentResource) ListWatchers(ctx context.Context, documentID string) ([]models.Signer, error) {
-	var out []models.Signer
 	path := "/documents/" + url.PathEscape(documentID) + "/watchers"
-	if _, err := r.http.NewRequest(http.MethodGet, path).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return fetchList[models.Signer](ctx, r.http.NewRequest(http.MethodGet, path))
 }
 
 // SetWatchers replaces up to ten watcher contacts and returns their Signer records.
@@ -464,10 +414,6 @@ func (r *DocumentResource) ListWatchers(ctx context.Context, documentID string) 
 // receive a terminal-state email without links or files; ended documents reject changes.
 // PUT /documents/{document_id}/watchers.
 func (r *DocumentResource) SetWatchers(ctx context.Context, documentID string, body *models.SetDocumentWatchersRequest) ([]models.Signer, error) {
-	var out []models.Signer
 	path := "/documents/" + url.PathEscape(documentID) + "/watchers"
-	if _, err := r.http.NewRequest(http.MethodPut, path).WithBody(body).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return fetchList[models.Signer](ctx, r.http.NewRequest(http.MethodPut, path).WithBody(body))
 }

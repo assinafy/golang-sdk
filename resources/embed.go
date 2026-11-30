@@ -31,11 +31,7 @@ func (r *EmbedResource) originsPath(accountID string) string {
 // signing returns 403 with APIError.Code PlanRestricted.
 // GET /accounts/{account_id}/embed-origins.
 func (r *EmbedResource) ListOrigins(ctx context.Context, accountID string) ([]models.EmbedOrigin, error) {
-	var out []models.EmbedOrigin
-	if _, err := r.http.NewRequest(http.MethodGet, r.originsPath(accountID)).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return fetchList[models.EmbedOrigin](ctx, r.http.NewRequest(http.MethodGet, r.originsPath(accountID)))
 }
 
 // CreateOrigin registers an origin and returns its normalized representation.
@@ -44,11 +40,7 @@ func (r *EmbedResource) ListOrigins(ctx context.Context, accountID string) ([]mo
 // a plan without embedded signing returns 403 with code PlanRestricted.
 // POST /accounts/{account_id}/embed-origins.
 func (r *EmbedResource) CreateOrigin(ctx context.Context, accountID string, body *models.EmbedOriginRequest) (*models.EmbedOrigin, error) {
-	var out models.EmbedOrigin
-	if _, err := r.http.NewRequest(http.MethodPost, r.originsPath(accountID)).WithBody(body).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.EmbedOrigin](ctx, r.http.NewRequest(http.MethodPost, r.originsPath(accountID)).WithBody(body))
 }
 
 // UpdateOrigin replaces an allowed origin while preserving its ID. It requires
@@ -57,12 +49,8 @@ func (r *EmbedResource) CreateOrigin(ctx context.Context, accountID string, body
 // return 400, a missing ID returns 404, and a plan restriction returns 403.
 // PUT /accounts/{account_id}/embed-origins/{origin_id}.
 func (r *EmbedResource) UpdateOrigin(ctx context.Context, accountID, originID string, body *models.EmbedOriginRequest) (*models.EmbedOrigin, error) {
-	var out models.EmbedOrigin
 	path := r.originsPath(accountID) + "/" + url.PathEscape(originID)
-	if _, err := r.http.NewRequest(http.MethodPut, path).WithBody(body).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.EmbedOrigin](ctx, r.http.NewRequest(http.MethodPut, path).WithBody(body))
 }
 
 // DeleteOrigin removes an allowed origin with API-key or user-token authentication;
@@ -86,12 +74,8 @@ func (r *EmbedResource) DeleteOrigin(ctx context.Context, accountID, originID st
 // more than thirty sessions for one signer per hour returns 429.
 // POST /documents/{document_id}/assignments/{assignment_id}/signers/{signer_id}/embed-sessions.
 func (r *EmbedResource) CreateSession(ctx context.Context, documentID, assignmentID, signerID string) (*models.EmbedSession, error) {
-	var out models.EmbedSession
 	path := "/documents/" + url.PathEscape(documentID) + "/assignments/" + url.PathEscape(assignmentID) + "/signers/" + url.PathEscape(signerID) + "/embed-sessions"
-	if _, err := r.http.NewRequest(http.MethodPost, path).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.EmbedSession](ctx, r.http.NewRequest(http.MethodPost, path))
 }
 
 // ExchangeSession consumes the session token without sending workspace credentials
@@ -101,13 +85,9 @@ func (r *EmbedResource) CreateSession(ctx context.Context, documentID, assignmen
 // return 410 with code embed_session_invalid. Never retry an uncertain exchange.
 // POST /embed/sessions/{token}/exchange.
 func (r *EmbedResource) ExchangeSession(ctx context.Context, token string, body *models.ExchangeEmbedSessionRequest) (*models.EmbedSessionExchange, error) {
-	var out models.EmbedSessionExchange
 	req := r.http.NewRequest(http.MethodPost, "/embed/sessions/"+url.PathEscape(token)+"/exchange").WithoutAuth().WithoutReplay()
 	if body == nil {
 		body = &models.ExchangeEmbedSessionRequest{}
 	}
-	if _, err := req.WithBody(body).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.EmbedSessionExchange](ctx, req.WithBody(body))
 }

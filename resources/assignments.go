@@ -36,7 +36,6 @@ func NewAssignmentResource(httpClient *internal.HTTPClient, accountID ...string)
 // It sends page, per-page, and any populated shared search and sort parameters.
 // GET /assignments.
 func (r *AssignmentResource) List(ctx context.Context, params *models.ListParams) (*models.PaginatedResult[models.Assignment], error) {
-	var out []models.Assignment
 	req := r.http.NewRequest(http.MethodGet, "/assignments")
 	accountID := r.accountID
 	if params != nil {
@@ -45,11 +44,7 @@ func (r *AssignmentResource) List(ctx context.Context, params *models.ListParams
 	req.WithQuery("accountId", accountID)
 	applyListParams(req, params)
 
-	resp, err := req.Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return paginated(out, resp), nil
+	return fetchPage[models.Assignment](ctx, req)
 }
 
 // Create sends CreateAssignmentRequest for an authenticated document and returns
@@ -62,13 +57,8 @@ func (r *AssignmentResource) Create(ctx context.Context, documentID string, body
 	if err := validateAssignmentCertificateMethod(body); err != nil {
 		return nil, err
 	}
-	var out models.Assignment
 	path := "/documents/" + url.PathEscape(documentID) + "/assignments"
-	_, err := r.http.NewRequest(http.MethodPost, path).WithBody(body).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.Assignment](ctx, r.http.NewRequest(http.MethodPost, path).WithBody(body))
 }
 
 // EstimateCost sends the creation-shaped CreateAssignmentRequest using client
@@ -79,7 +69,18 @@ func (r *AssignmentResource) Create(ctx context.Context, documentID string, body
 //
 // Deprecated: use EstimateCostWithRequest for the endpoint's dedicated body.
 func (r *AssignmentResource) EstimateCost(ctx context.Context, documentID string, body *models.CreateAssignmentRequest) (*models.CostEstimate, error) {
-	return r.estimateCost(ctx, documentID, body)
+	// The API prices per signer in both modes and rejects a body without one.
+	if body == nil {
+		return nil, fmt.Errorf("%w: cost estimate body is nil", sdkerrors.ErrInvalidInput)
+	}
+	if len(body.Signers)+len(body.SignerIDs) == 0 {
+		return nil, fmt.Errorf("%w: at least one signer is required for a cost estimate", sdkerrors.ErrInvalidInput)
+	}
+	if err := validateAssignmentCertificateMethod(body); err != nil {
+		return nil, err
+	}
+	path := "/documents/" + url.PathEscape(documentID) + "/assignments/estimate-cost"
+	return fetch[models.CostEstimate](ctx, r.http.NewRequest(http.MethodPost, path).WithBody(body))
 }
 
 // EstimateCostWithRequest sends EstimateAssignmentCostRequest using client
@@ -89,23 +90,22 @@ func (r *AssignmentResource) EstimateCost(ctx context.Context, documentID string
 // omitted; set it to the intended assignment method for a matching estimate.
 // POST /documents/{document_id}/assignments/estimate-cost.
 func (r *AssignmentResource) EstimateCostWithRequest(ctx context.Context, documentID string, body *models.EstimateAssignmentCostRequest) (*models.CostEstimate, error) {
-	return r.estimateCost(ctx, documentID, body)
-}
-
-func (r *AssignmentResource) estimateCost(ctx context.Context, documentID string, body any) (*models.CostEstimate, error) {
-	if err := requireEstimateSigners(body); err != nil {
-		return nil, err
+	// The API prices per signer in both modes and rejects a body without one.
+	if body == nil {
+		return nil, fmt.Errorf("%w: cost estimate body is nil", sdkerrors.ErrInvalidInput)
 	}
-	if err := validateEstimateCertificateMethod(body); err != nil {
-		return nil, err
+	if len(body.Signers) == 0 {
+		return nil, fmt.Errorf("%w: at least one signer is required for a cost estimate", sdkerrors.ErrInvalidInput)
 	}
-	var out models.CostEstimate
+	if body.Method != "" {
+		for _, signer := range body.Signers {
+			if err := requireVirtualDigitalCertificate(body.Method, signer.VerificationMethod); err != nil {
+				return nil, err
+			}
+		}
+	}
 	path := "/documents/" + url.PathEscape(documentID) + "/assignments/estimate-cost"
-	_, err := r.http.NewRequest(http.MethodPost, path).WithBody(body).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.CostEstimate](ctx, r.http.NewRequest(http.MethodPost, path).WithBody(body))
 }
 
 func validateAssignmentCertificateMethod(body *models.CreateAssignmentRequest) error {
@@ -120,82 +120,27 @@ func validateAssignmentCertificateMethod(body *models.CreateAssignmentRequest) e
 	return nil
 }
 
-func validateEstimateCertificateMethod(body any) error {
-	switch request := body.(type) {
-	case *models.EstimateAssignmentCostRequest:
-		if request.Method == "" {
-			return nil
-		}
-		for _, signer := range request.Signers {
-			if err := requireVirtualDigitalCertificate(request.Method, signer.VerificationMethod); err != nil {
-				return err
-			}
-		}
-	case *models.CreateAssignmentRequest:
-		return validateAssignmentCertificateMethod(request)
-	}
-	return nil
-}
-
-// requireEstimateSigners rejects a signer-less cost estimate before it reaches the network.
-//
-// The published contract marks signers as required only for the virtual method, but the API
-// prices per signer in both modes and answers a signer-less body with
-// 400 "Pelo menos um signatários precisa ser informado." The request structs tag Signers
-// omitempty, so an empty slice would drop the key entirely and the call could never succeed.
-func requireEstimateSigners(body any) error {
-	var count int
-	switch request := body.(type) {
-	case *models.EstimateAssignmentCostRequest:
-		if request == nil {
-			return fmt.Errorf("%w: cost estimate body is nil", sdkerrors.ErrInvalidInput)
-		}
-		count = len(request.Signers)
-	case *models.CreateAssignmentRequest:
-		if request == nil {
-			return fmt.Errorf("%w: cost estimate body is nil", sdkerrors.ErrInvalidInput)
-		}
-		count = len(request.Signers) + len(request.SignerIDs)
-	default:
-		return nil
-	}
-	if count == 0 {
-		return fmt.Errorf("%w: at least one signer is required for a cost estimate", sdkerrors.ErrInvalidInput)
-	}
-	return nil
-}
-
 // ResendNotification uses client authentication, re-sends one signer's
 // invitation, and returns ResendNotificationResult. Delivery or balance failures
 // are returned as API errors.
 // PUT /documents/{document_id}/assignments/{assignment_id}/signers/{signer_id}/resend.
 func (r *AssignmentResource) ResendNotification(ctx context.Context, documentID, assignmentID, signerID string) (*models.ResendNotificationResult, error) {
-	var out models.ResendNotificationResult
 	path := "/documents/" + url.PathEscape(documentID) +
 		"/assignments/" + url.PathEscape(assignmentID) +
 		"/signers/" + url.PathEscape(signerID) +
 		"/resend"
-	_, err := r.http.NewRequest(http.MethodPut, path).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.ResendNotificationResult](ctx, r.http.NewRequest(http.MethodPut, path))
 }
 
 // EstimateResendCost uses client authentication and returns CostEstimate for one
 // signer notification without sending it.
 // POST /documents/{document_id}/assignments/{assignment_id}/signers/{signer_id}/estimate-resend-cost.
 func (r *AssignmentResource) EstimateResendCost(ctx context.Context, documentID, assignmentID, signerID string) (*models.CostEstimate, error) {
-	var out models.CostEstimate
 	path := "/documents/" + url.PathEscape(documentID) +
 		"/assignments/" + url.PathEscape(assignmentID) +
 		"/signers/" + url.PathEscape(signerID) +
 		"/estimate-resend-cost"
-	_, err := r.http.NewRequest(http.MethodPost, path).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.CostEstimate](ctx, r.http.NewRequest(http.MethodPost, path))
 }
 
 // ResetExpiration sets the assignment's expiration to expiresAt, an ISO-8601
@@ -216,15 +161,10 @@ func (r *AssignmentResource) ResetExpiration(ctx context.Context, documentID, as
 //
 // PUT /documents/{document_id}/assignments/{assignment_id}/reset-expiration.
 func (r *AssignmentResource) ResetExpirationWithRequest(ctx context.Context, documentID, assignmentID string, body models.ResetAssignmentExpirationRequest) (*models.Assignment, error) {
-	var out models.Assignment
 	path := "/documents/" + url.PathEscape(documentID) +
 		"/assignments/" + url.PathEscape(assignmentID) +
 		"/reset-expiration"
-	_, err := r.http.NewRequest(http.MethodPut, path).WithBody(body).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.Assignment](ctx, r.http.NewRequest(http.MethodPut, path).WithBody(body))
 }
 
 // Sign authenticates with signerAccessCode, sends the SignDocumentItem array,
@@ -279,15 +219,10 @@ func (r *AssignmentResource) Decline(ctx context.Context, documentID, assignment
 // assignment's WhatsAppNotification delivery-attempt payloads.
 // GET /documents/{document_id}/assignments/{assignment_id}/whatsapp-notifications.
 func (r *AssignmentResource) ListWhatsAppNotifications(ctx context.Context, documentID, assignmentID string) ([]models.WhatsAppNotification, error) {
-	var out []models.WhatsAppNotification
 	path := "/documents/" + url.PathEscape(documentID) +
 		"/assignments/" + url.PathEscape(assignmentID) +
 		"/whatsapp-notifications"
-	_, err := r.http.NewRequest(http.MethodGet, path).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
+	return fetchList[models.WhatsAppNotification](ctx, r.http.NewRequest(http.MethodGet, path))
 }
 
 // GetIdentityReview uses client API-key or bearer authentication and returns
@@ -295,12 +230,7 @@ func (r *AssignmentResource) ListWhatsAppNotifications(ctx context.Context, docu
 // verification produces a 404 APIError. Images are available only InReview.
 // GET /documents/{document_id}/assignments/{assignment_id}/signers/{signer_id}/identity-verification.
 func (r *AssignmentResource) GetIdentityReview(ctx context.Context, documentID, assignmentID, signerID string) (*models.SignerIdentityReview, error) {
-	var out models.SignerIdentityReview
-	_, err := r.http.NewRequest(http.MethodGet, identityReviewPath(documentID, assignmentID, signerID)).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.SignerIdentityReview](ctx, r.http.NewRequest(http.MethodGet, identityReviewPath(documentID, assignmentID, signerID)))
 }
 
 // DownloadIdentityReviewImage uses client API-key or bearer authentication and
@@ -319,12 +249,7 @@ func (r *AssignmentResource) DownloadIdentityReviewImage(ctx context.Context, do
 // remains. Rejection cancels the document and notifies signers and copy receivers.
 // POST /documents/{document_id}/assignments/{assignment_id}/signers/{signer_id}/identity-verification/review.
 func (r *AssignmentResource) DecideIdentityReview(ctx context.Context, documentID, assignmentID, signerID string, body *models.DecideIdentityReviewRequest) (*models.SignerIdentityReview, error) {
-	var out models.SignerIdentityReview
-	_, err := r.http.NewRequest(http.MethodPost, identityReviewPath(documentID, assignmentID, signerID)+"/review").WithBody(body).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.SignerIdentityReview](ctx, r.http.NewRequest(http.MethodPost, identityReviewPath(documentID, assignmentID, signerID)+"/review").WithBody(body))
 }
 
 func identityReviewPath(documentID, assignmentID, signerID string) string {
@@ -351,7 +276,6 @@ func (r *AssignmentResource) GetSigningInfoWithTerms(ctx context.Context, signer
 // optionally selecting another document in its envelope and including its envelope.
 // GET /sign.
 func (r *AssignmentResource) GetSigningInfoWithParams(ctx context.Context, signerAccessCode string, params *models.SigningDocumentParams) (*models.Document, error) {
-	var out models.Document
 	req := r.http.NewRequest(http.MethodGet, "/sign").WithSignerAccessCode(signerAccessCode)
 	if params != nil {
 		req.WithQuery("expand", params.Expand).WithQuery("document_id", params.DocumentID)
@@ -359,11 +283,7 @@ func (r *AssignmentResource) GetSigningInfoWithParams(ctx context.Context, signe
 			req.WithQuery("has_accepted_terms", strconv.FormatBool(*params.HasAcceptedTerms))
 		}
 	}
-	_, err := req.Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.Document](ctx, req)
 }
 
 // SignerCapacities returns each assignment signer's capacity in document order,
@@ -371,12 +291,8 @@ func (r *AssignmentResource) GetSigningInfoWithParams(ctx context.Context, signe
 // documents:read; signer access codes are not accepted.
 // GET /documents/{document_id}/signer-capacities.
 func (r *AssignmentResource) SignerCapacities(ctx context.Context, documentID string) ([]models.DocumentSignerCapacity, error) {
-	var out []models.DocumentSignerCapacity
 	path := "/documents/" + url.PathEscape(documentID) + "/signer-capacities"
-	if _, err := r.http.NewRequest(http.MethodGet, path).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return fetchList[models.DocumentSignerCapacity](ctx, r.http.NewRequest(http.MethodGet, path))
 }
 
 // NotificationHistory returns each assignment signer's delivery history,
@@ -384,10 +300,6 @@ func (r *AssignmentResource) SignerCapacities(ctx context.Context, documentID st
 // OAuth documents:read; an unassigned document returns an empty list.
 // GET /documents/{document_id}/notification-history.
 func (r *AssignmentResource) NotificationHistory(ctx context.Context, documentID string) ([]models.SignerNotificationHistory, error) {
-	var out []models.SignerNotificationHistory
 	path := "/documents/" + url.PathEscape(documentID) + "/notification-history"
-	if _, err := r.http.NewRequest(http.MethodGet, path).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return fetchList[models.SignerNotificationHistory](ctx, r.http.NewRequest(http.MethodGet, path))
 }

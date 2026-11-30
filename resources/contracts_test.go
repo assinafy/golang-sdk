@@ -26,7 +26,7 @@ func TestContractsList(t *testing.T) {
 			if r.Method != http.MethodGet || r.URL.Path != "/accounts/default/contracts" || r.Header.Get("X-Api-Key") != "key" {
 				t.Errorf("request = %s %s", r.Method, r.URL)
 			}
-			want := url.Values{"page": {"1"}, "per-page": {"25"}}
+			want := url.Values{"page": {"1"}, "per-page": {"20"}}
 			if params != nil {
 				want = url.Values{"page": {"2"}, "per-page": {"10"}, "search": {"service"}, "status": {"active,expired"}, "sort": {"end_date"}, "counterparty": {"Example"}, "end_date_from": {"2026-01-01"}, "end_date_to": {"2027-01-01"}, "ending_within_days": {"0"}, "external_system": {"crm"}, "external_id": {"ref/1"}, "expand": {"document"}}
 			}

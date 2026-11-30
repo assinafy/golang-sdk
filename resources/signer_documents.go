@@ -15,7 +15,7 @@ import (
 // client's API key or bearer token is never sent with them, and an empty code
 // is rejected with errors.ErrInvalidInput before any request is made. Workspace
 // access to a signer's documents goes through the explicit ListAsWorkspace and
-// SearchAsWorkspace methods, and DownloadPublic needs no credential at all.
+// SearchAsWorkspace methods.
 type SignerDocumentResource struct {
 	http *internal.HTTPClient
 }
@@ -37,16 +37,11 @@ func (r *SignerDocumentResource) GetCurrent(ctx context.Context, signerID, signe
 // code. Params.Expand accepts envelope; other params apply only to GET /sign.
 // GET /signers/{signer_id}/document.
 func (r *SignerDocumentResource) GetCurrentWithParams(ctx context.Context, signerID, signerAccessCode string, params *models.SigningDocumentParams) (*models.Document, error) {
-	var out models.Document
 	req := r.http.NewRequest(http.MethodGet, "/signers/"+url.PathEscape(signerID)+"/document").WithSignerAccessCode(signerAccessCode)
 	if params != nil {
 		req.WithQuery("expand", params.Expand)
 	}
-	_, err := req.Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.Document](ctx, req)
 }
 
 // List authenticates with signerAccessCode and returns the Documents the signer
@@ -79,12 +74,7 @@ func (r *SignerDocumentResource) list(ctx context.Context, req *internal.Request
 		req.WithQuery("method", params.Method)
 		req.WithQuery("envelope_id", params.EnvelopeID)
 	}
-	var out []models.Document
-	resp, err := req.Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return paginated(out, resp), nil
+	return fetchPage[models.Document](ctx, req)
 }
 
 // Search returns the documents accessible to a signer that match
@@ -95,18 +85,13 @@ func (r *SignerDocumentResource) list(ctx context.Context, req *internal.Request
 //
 // Deprecated: use SearchAll for the documented query and non-paginated result.
 func (r *SignerDocumentResource) Search(ctx context.Context, signerID, signerAccessCode string, params *models.ListParams) (*models.PaginatedResult[models.Document], error) {
-	var out []models.Document
 	req := r.searchRequest(signerID).WithSignerAccessCode(signerAccessCode)
 	applyListParams(req, params)
 	if params != nil {
 		req.WithQuery("envelope_id", params.EnvelopeID)
 	}
 
-	resp, err := req.Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return paginated(out, resp), nil
+	return fetchPage[models.Document](ctx, req)
 }
 
 // SearchAll authenticates with signerAccessCode and returns every Document the
@@ -147,14 +132,10 @@ func (r *SignerDocumentResource) searchRequest(signerID string) *internal.Reques
 }
 
 func (r *SignerDocumentResource) search(ctx context.Context, req *internal.Request, params *models.ListParams) ([]models.Document, error) {
-	var out []models.Document
 	if params != nil {
 		req.WithQuery("search", params.Search).WithQuery("envelope_id", params.EnvelopeID)
 	}
-	if _, err := req.Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return fetchList[models.Document](ctx, req)
 }
 
 // SignMultiple authenticates with signerAccessCode and signs the eligible
@@ -189,24 +170,25 @@ func (r *SignerDocumentResource) DeclineMultiple(ctx context.Context, signerAcce
 	return err
 }
 
-// Download returns the raw bytes of artifact ("original", "certificated",
-// "certificate-page", "pades" or "bundle"), sending signerAccessCode and no
-// client credential. An empty code is rejected; use DownloadPublic to call the
-// operation without one.
+// Download returns the original of a document the signer still has to sign,
+// sending signerAccessCode and no client credential. Only artifact "original"
+// is available (403 otherwise); the certified copy reaches the signer through
+// RequestCertifiedCopy. An empty code is rejected before any request.
 //
 // GET /signers/{signer_id}/documents/{document_id}/download/{artifact}.
 func (r *SignerDocumentResource) Download(ctx context.Context, signerID, documentID, artifact, signerAccessCode string) ([]byte, error) {
 	return r.http.DownloadAsSigner(ctx, signerArtifactPath(signerID, documentID, artifact), signerAccessCode)
 }
 
-// DownloadPublic returns the raw bytes of artifact ("original", "certificated",
-// "certificate-page", "pades" or "bundle") without any credential, as the API
-// contract declares this operation public. Unknown documents or artifacts
-// produce API errors.
+// DownloadPublic sends the request without any credential. The API answers it
+// with a 302 to the expired-link page, which is returned as an *errors.APIError
+// with the Location header removed and is never followed.
 //
 // GET /signers/{signer_id}/documents/{document_id}/download/{artifact}.
+//
+// Deprecated: use Download with the signer access code, or RequestCertifiedCopy.
 func (r *SignerDocumentResource) DownloadPublic(ctx context.Context, signerID, documentID, artifact string) ([]byte, error) {
-	return r.http.DownloadUnauthenticated(ctx, signerArtifactPath(signerID, documentID, artifact), nil)
+	return r.http.DownloadUnauthenticatedNoRedirect(ctx, signerArtifactPath(signerID, documentID, artifact))
 }
 
 func signerArtifactPath(signerID, documentID, artifact string) string {
@@ -220,12 +202,7 @@ func signerArtifactPath(signerID, documentID, artifact string) string {
 // resends per day spaced two minutes apart; WhatsApp allows one per request.
 // POST /sign/certified-copy.
 func (r *SignerDocumentResource) RequestCertifiedCopy(ctx context.Context, signerAccessCode string, body *models.CertifiedCopyRequest) (*models.CertifiedCopyResult, error) {
-	var out models.CertifiedCopyResult
-	_, err := r.http.NewRequest(http.MethodPost, "/sign/certified-copy").WithSignerAccessCode(signerAccessCode).WithBody(body).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.CertifiedCopyResult](ctx, r.http.NewRequest(http.MethodPost, "/sign/certified-copy").WithSignerAccessCode(signerAccessCode).WithBody(body))
 }
 
 // DownloadByToken fetches the certified PDF using only its download token; pades
@@ -244,10 +221,5 @@ func (r *SignerDocumentResource) DownloadByToken(ctx context.Context, token stri
 // even when expired. It shares RequestCertifiedCopy's channel and resend limits.
 // POST /signers/downloads/{token}/resend.
 func (r *SignerDocumentResource) ResendCertifiedCopy(ctx context.Context, token string) (*models.CertifiedCopyResult, error) {
-	var out models.CertifiedCopyResult
-	_, err := r.http.NewRequest(http.MethodPost, "/signers/downloads/"+url.PathEscape(token)+"/resend").WithoutAuth().Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.CertifiedCopyResult](ctx, r.http.NewRequest(http.MethodPost, "/signers/downloads/"+url.PathEscape(token)+"/resend").WithoutAuth())
 }

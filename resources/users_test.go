@@ -27,7 +27,7 @@ func TestUserGetSelf(t *testing.T) {
 	}
 }
 
-func TestUserGetSelfAcceptsSandboxSessionShape(t *testing.T) {
+func TestUserGetSelfAcceptsSessionShape(t *testing.T) {
 	httpClient, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		writeJSONResponse(w, `{"status":200,"data":{"user":{"id":"u1","name":"Ada","email":"ada@example.test"},"accounts":[]}}`)
 	})

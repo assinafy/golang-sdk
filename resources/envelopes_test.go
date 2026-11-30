@@ -91,7 +91,7 @@ func TestEnvelopesPagination(t *testing.T) {
 		for _, params := range []*models.ListParams{nil, {Page: 2, PerPage: 10, Search: "Contract", Status: "open", Sort: "id"}} {
 			h, _ := newTestClient(t, func(w http.ResponseWriter, req *http.Request) {
 				path := "/accounts/default/envelopes"
-				want := url.Values{"page": {"1"}, "per-page": {"25"}}
+				want := url.Values{"page": {"1"}, "per-page": {"20"}}
 				data := "[" + envelopeData + "]"
 				if activities {
 					path += "/env/activities"

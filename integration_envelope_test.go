@@ -64,6 +64,7 @@ func TestIntegrationEnvelopeLifecycle(t *testing.T) {
 		t.Skip("envelope cost exceeded the zero-credit ceiling")
 	}
 	if err != nil {
+		skipIfPlanGated(t, err)
 		t.Fatalf("Envelopes.Create: %v", err)
 	}
 	deleted := false
@@ -121,6 +122,13 @@ func TestIntegrationEnvelopeLifecycle(t *testing.T) {
 	if err != nil || len(zipFile.File) != 2 {
 		t.Fatalf("envelope original ZIP must contain two documents: %v", err)
 	}
+	reminderCost, err := c.Envelopes.EstimateResendCost(ctx, "", envelope.ID, signer.ID)
+	if err != nil {
+		t.Fatalf("Envelopes.EstimateResendCost: %v", err)
+	}
+	if reminderCost.Total != 0 || !reminderCost.HasSufficientCredits {
+		t.Errorf("email reminder estimate = total %v, sufficient %v; want zero credits", reminderCost.Total, reminderCost.HasSufficientCredits)
+	}
 	resent, err := c.Envelopes.ResendNotification(ctx, "", envelope.ID, signer.ID)
 	if err != nil {
 		t.Fatalf("Envelopes.ResendNotification: %v", err)
@@ -150,6 +158,9 @@ func TestIntegrationEnvelopeLifecycle(t *testing.T) {
 	}
 	if err := c.Envelopes.Delete(ctx, "", envelope.ID); !sdkerrors.IsStatusCode(err, 409) {
 		t.Fatalf("deleting an open envelope: %v, want 409", err)
+	}
+	if _, err := c.Documents.Cancel(ctx, first.ID); !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusConflict || apiErr.Code != "EnvelopeOpen" {
+		t.Fatalf("Documents.Cancel on an open envelope's document: %v, want 409 EnvelopeOpen", err)
 	}
 	cancelled, err := c.Envelopes.Cancel(ctx, "", envelope.ID)
 	if err != nil || len(cancelled) != 2 {

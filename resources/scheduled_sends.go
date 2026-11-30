@@ -32,12 +32,8 @@ func (r *ScheduledSendResource) path(accountID string) string {
 // the document's sends first. The API validates methods, plan and signer membership.
 // POST /documents/{document_id}/scheduled-sends.
 func (r *ScheduledSendResource) CreateAssignment(ctx context.Context, documentID string, body *models.ScheduleAssignmentRequest) (*models.ScheduledSend, error) {
-	var out models.ScheduledSend
 	path := "/documents/" + url.PathEscape(documentID) + "/scheduled-sends"
-	if _, err := r.http.NewRequest(http.MethodPost, path).WithBody(body).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.ScheduledSend](ctx, r.http.NewRequest(http.MethodPost, path).WithBody(body))
 }
 
 // CreateEnvelope schedules an envelope and returns its pending ScheduledSend.
@@ -46,11 +42,7 @@ func (r *ScheduledSendResource) CreateAssignment(ctx context.Context, documentID
 // repeat an uncertain call without reading List. Nothing is sent or charged yet.
 // POST /accounts/{account_id}/scheduled-sends.
 func (r *ScheduledSendResource) CreateEnvelope(ctx context.Context, accountID string, body *models.ScheduleEnvelopeRequest) (*models.ScheduledSend, error) {
-	var out models.ScheduledSend
-	if _, err := r.http.NewRequest(http.MethodPost, r.path(accountID)).WithBody(body).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.ScheduledSend](ctx, r.http.NewRequest(http.MethodPost, r.path(accountID)).WithBody(body))
 }
 
 // List returns scheduled sends of all statuses, newest first, with X-Pagination
@@ -58,7 +50,6 @@ func (r *ScheduledSendResource) CreateEnvelope(ctx context.Context, accountID st
 // accountID uses the default; nil params uses the API's default page of 20.
 // GET /accounts/{account_id}/scheduled-sends.
 func (r *ScheduledSendResource) List(ctx context.Context, accountID string, params *models.ScheduledSendListParams) (*models.PaginatedResult[models.ScheduledSend], error) {
-	var out []models.ScheduledSend
 	req := r.http.NewRequest(http.MethodGet, r.path(accountID))
 	if params != nil {
 		if params.Page > 0 {
@@ -69,11 +60,7 @@ func (r *ScheduledSendResource) List(ctx context.Context, accountID string, para
 		}
 		req.WithQuery("document_id", params.DocumentID)
 	}
-	resp, err := req.Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return paginated(out, resp), nil
+	return fetchPage[models.ScheduledSend](ctx, req)
 }
 
 // SendNow executes a pending send as the member who scheduled it and returns
@@ -82,12 +69,8 @@ func (r *ScheduledSendResource) List(ctx context.Context, accountID string, para
 // credit ceiling. A refusal leaves it pending; a non-pending send returns 409.
 // PUT /accounts/{account_id}/scheduled-sends/{scheduled_send_id}/send.
 func (r *ScheduledSendResource) SendNow(ctx context.Context, accountID, scheduledSendID string) (*models.ScheduledSend, error) {
-	var out models.ScheduledSend
 	path := r.path(accountID) + "/" + url.PathEscape(scheduledSendID) + "/send"
-	if _, err := r.http.NewRequest(http.MethodPut, path).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.ScheduledSend](ctx, r.http.NewRequest(http.MethodPut, path))
 }
 
 // Cancel returns the cancelled ScheduledSend without sending or charging.
@@ -95,10 +78,6 @@ func (r *ScheduledSendResource) SendNow(ctx context.Context, accountID, schedule
 // uses the default. Only pending sends can be cancelled; other states return 409.
 // PUT /accounts/{account_id}/scheduled-sends/{scheduled_send_id}/cancel.
 func (r *ScheduledSendResource) Cancel(ctx context.Context, accountID, scheduledSendID string) (*models.ScheduledSend, error) {
-	var out models.ScheduledSend
 	path := r.path(accountID) + "/" + url.PathEscape(scheduledSendID) + "/cancel"
-	if _, err := r.http.NewRequest(http.MethodPut, path).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.ScheduledSend](ctx, r.http.NewRequest(http.MethodPut, path))
 }

@@ -1,10 +1,9 @@
 package models
 
 const (
-	defaultPage           = 1
-	defaultPerPage        = 25
-	defaultWebhookPerPage = 20
-	maxPerPage            = 100
+	defaultPage    = 1
+	defaultPerPage = 20
+	maxPerPage     = 50
 )
 
 // PaginationMeta is read from the X-Pagination-* response headers.
@@ -32,7 +31,7 @@ type ListParams struct {
 	EnvelopeID string
 	// Page is one-based; values less than one default to 1.
 	Page int
-	// PerPage defaults to 25 and is clamped to the API maximum of 100.
+	// PerPage defaults to the API default of 20 and is clamped to its maximum of 50.
 	PerPage int
 	// Search is an optional endpoint-specific text query.
 	Search string

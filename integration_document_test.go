@@ -72,7 +72,7 @@ func TestIntegrationDocumentVerifyUnknownHash(t *testing.T) {
 }
 
 // TestIntegrationTemplateGet exercises the compatibility route using a real
-// template returned by the sandbox. This route is not in the public OpenAPI
+// template returned by the workspace. This route is not in the public OpenAPI
 // document, so a fabricated-ID 404 is not sufficient evidence that it works.
 func TestIntegrationTemplateGet(t *testing.T) {
 	c, _ := integrationClient(t)

@@ -134,6 +134,7 @@ func TestIntegrationEmbedLifecycle(t *testing.T) {
 		t.Skip("embedded envelope exceeded the zero-credit ceiling")
 	}
 	if err != nil {
+		skipIfPlanGated(t, err)
 		t.Fatalf("Envelopes.Create: %v", err)
 	}
 	envelopeDeleted := false

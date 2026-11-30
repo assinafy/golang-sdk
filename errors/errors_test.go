@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -130,6 +131,7 @@ func TestIsRetryable(t *testing.T) {
 		{"canceled", &NetworkError{Err: context.Canceled}, false},
 		{"deadline", &NetworkError{Err: context.DeadlineExceeded}, false},
 		{"unsafe redirect", &NetworkError{Err: ErrUnsafeRedirect}, false},
+		{"indeterminate refresh", fmt.Errorf("%w: %w", ErrRefreshIndeterminate, &NetworkError{Err: errors.New("eof")}), false},
 		{"typed nil API", error(nilAPI), false},
 		{"typed nil network", error(nilNetwork), false},
 		{"other", errors.New("other"), false},

@@ -30,6 +30,9 @@ func TestIntegrationWebhookSubscriptionLifecycle(t *testing.T) {
 	if original.URL == nil || original.Email == nil || *original.URL == "" || *original.Email == "" {
 		t.Skip("webhook subscription has no losslessly restorable URL/email")
 	}
+	if original.IsActive {
+		t.Skip("webhook subscription is active; repointing it would divert live deliveries")
+	}
 	// Restore the original configuration when the test finishes.
 	t.Cleanup(func() {
 		restore := &models.UpdateWebhookSubscriptionRequest{
@@ -215,6 +218,7 @@ func TestIntegrationAccountAdminLifecycle(t *testing.T) {
 	name := "go-sdk-admin-" + time.Now().UTC().Format("20060102T150405.000000000Z")
 	account, err := c.Accounts.Create(ctx, &models.CreateAccountRequest{Name: name})
 	if err != nil {
+		skipIfPlanGated(t, err)
 		t.Fatalf("Accounts.Create: %v", err)
 	}
 
@@ -389,20 +393,6 @@ func TestIntegrationWebhookSubscription(t *testing.T) {
 
 	if _, err := c.Webhooks.GetSubscription(ctx, ""); err != nil {
 		t.Fatalf("Webhooks.GetSubscription: %v", err)
-	}
-}
-
-func TestIntegrationGetAPIKey(t *testing.T) {
-	c, _ := integrationClient(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-
-	got, err := c.Authentication.GetAPIKey(ctx)
-	if err != nil {
-		t.Fatalf("GetAPIKey: %v", err)
-	}
-	if got.APIKey == nil || !strings.Contains(*got.APIKey, "*") {
-		t.Fatalf("expected masked api key, got %+v", got)
 	}
 }
 

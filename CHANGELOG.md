@@ -5,6 +5,49 @@ All notable changes to the Assinafy Go SDK are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.0] - 2026-11-30
+
+### Added
+
+- `Documents.Cancel` cancels a document out for signature or held for an
+  identity review and keeps the document, its files and its history.
+- `ScheduledSend.NextAttemptAt` reports when a send held by the free plan's
+  daily signer e-mail limit is tried again.
+- Document upload accepts DOC, DOCX and ODT files, which the API converts to PDF.
+
+### Changed
+
+- List page sizes default to 20 and are capped at 50, matching the API.
+- OAuth requests without a configured `HTTPClient` share one connection pool.
+- `SignerDocuments.Download` documents that a signer can download only the
+  original; the certified copy is delivered with `RequestCertifiedCopy`.
+
+### Removed
+
+- `Client.Authentication` and the two-factor methods of `Client.Users`: login,
+  password, two-factor, social-login and API-key operations. The SDK
+  authenticates with an API key or an OAuth client, both created in the
+  Assinafy app.
+
+### Deprecated
+
+- `SignerDocuments.DownloadPublic`, `Signers.UploadSignatureWithContentType`
+  and `PublicDocuments.SendTokenWithRequest`.
+
+### Fixed
+
+- `errors.IsRetryable` reports false for `oauth.ErrRefreshIndeterminate`, the
+  same value as `errors.ErrRefreshIndeterminate`.
+- `SignerDocuments.DownloadPublic` returns the API's 302 redirect to the
+  expired-link page as an `*errors.APIError` and never follows it.
+- `CostEstimate.Total` keeps a zero total when encoded.
+- `oauth.Token` leaves out a zero `expiry` when encoded.
+
+### Security
+
+- OAuth discovery rejects a URL that is not HTTPS or loopback without repeating
+  it, credentials included, in the error.
+
 ## [2.4.0] - 2026-11-24
 
 ### Added
@@ -12,10 +55,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Scheduled assignment and envelope delivery, listing, immediate execution and
   cancellation through `Client.ScheduledSends`.
 - Document watchers, signing capacities, notification delivery history and
-  envelope reminder cost estimates for the staging API.
+  envelope reminder cost estimates.
 - `Assignments.SignAndGet` for the signer-facing assignment response.
-- Request and response documentation for all 147 production and 157 staging
-  operations, including scheduling, delivery limits and signing capacities.
+- Request and response documentation for every operation, including
+  scheduling, delivery limits and signing capacities.
 
 ### Fixed
 
@@ -184,12 +227,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the required `{"channel": "email", "recipient": "<signer email>"}` body.
   `SendToken` returns the `{document, channel, recipient}` result. A nil body, an
   empty recipient or a channel other than `email` is rejected with
-  `errors.ErrInvalidInput`. `SendDocumentTokenRequest.Email` is kept as an alias
-  for `Recipient` and is no longer sent as an `email` property, which the API
+  `errors.ErrInvalidInput`. `SendDocumentTokenRequest.Email` is an alias for
+  `Recipient` and is sent as `recipient`, never as the `email` property the API
   rejects.
 - `Assignments.ResetExpirationWithRequest` always sends `expires_at`, which the API
   requires: a nil `ExpiresAt` sends `null` and removes the expiration.
-  `ResetExpiration` behaves the same way and is no longer deprecated.
+  `ResetExpiration` behaves the same way and is supported.
 - `models.PublicDocumentInfo.PageCount` decodes `page_count` from a JSON integer,
   as the contract declares, or from a string.
 
@@ -197,9 +240,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Every method that takes a signer access code sends only that code, never the API
   key or bearer token, and rejects an empty code with `errors.ErrInvalidInput`
-  before any request is sent. This changes two behaviours:
-  - `Fields.Validate` and `Fields.ValidateMultiple` with an empty code no longer
-    fall back to the workspace credential; use `ValidateAuthenticated` and
+  before any request is sent:
+  - `Fields.Validate` and `Fields.ValidateMultiple` with an empty code return
+    `errors.ErrInvalidInput`; use `ValidateAuthenticated` and
     `ValidateMultipleAuthenticated` for workspace access.
   - `SignerDocuments.Download` requires a code; call `DownloadPublic` to download
     without one.

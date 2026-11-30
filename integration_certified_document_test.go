@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"strings"
@@ -65,6 +66,19 @@ func TestIntegrationCertifiedDocumentArtifacts(t *testing.T) {
 	}
 	if verified.VerifiedAt.IsZero() || (verified.CertificatedAt != nil && verified.CertificatedAt.IsZero()) {
 		t.Error("public verification returned an empty timestamp")
+	}
+	capacities, err := c.Assignments.SignerCapacities(ctx, id)
+	if err != nil {
+		t.Fatalf("Assignments.SignerCapacities: %v", err)
+	}
+	history, err := c.Assignments.NotificationHistory(ctx, id)
+	if err != nil {
+		t.Fatalf("Assignments.NotificationHistory: %v", err)
+	}
+	t.Logf("Read %d signer capacities and %d notification histories", len(capacities), len(history))
+	var apiErr *sdkerrors.APIError
+	if _, err := c.Documents.Cancel(ctx, id); !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusConflict || apiErr.Code != "DocumentClosed" {
+		t.Errorf("Documents.Cancel on a certified document: %v, want 409 DocumentClosed", err)
 	}
 	// Historical documents can lack signing and certification events.
 	for page := 1; ; page++ {

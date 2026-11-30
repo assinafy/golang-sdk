@@ -13,8 +13,13 @@ type ScheduledSend struct {
 	DocumentIDs []string `json:"document_ids"`
 	// Status is pending, processing, sent, cancelled or failed.
 	Status string `json:"status"`
-	// SendAt is the scheduled execution time.
+	// SendAt is the scheduled execution time. It stays as scheduled when the
+	// send is postponed.
 	SendAt Timestamp `json:"send_at"`
+	// NextAttemptAt is set while a pending send waits for room in the free
+	// plan's daily signer e-mail limit, or null for a send never held back.
+	// A held send fails seven days after SendAt.
+	NextAttemptAt *Timestamp `json:"next_attempt_at"`
 	// AssignmentID identifies the created assignment once sent, or is null.
 	AssignmentID *string `json:"assignment_id"`
 	// EnvelopeID identifies the created envelope, or is null if absent or deleted.

@@ -29,14 +29,8 @@ func NewTagResource(httpClient *internal.HTTPClient, accountID string) *TagResou
 func (r *TagResource) List(ctx context.Context, accountID, search string) ([]models.Tag, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
 
-	var out []models.Tag
-	_, err := r.http.NewRequest(http.MethodGet, "/accounts/"+url.PathEscape(accountID)+"/tags").
-		WithQuery("search", search).
-		Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
+	return fetchList[models.Tag](ctx, r.http.NewRequest(http.MethodGet, "/accounts/"+url.PathEscape(accountID)+"/tags").
+		WithQuery("search", search))
 }
 
 // Create creates a new tag in the workspace. The API returns 409 Conflict when
@@ -47,13 +41,8 @@ func (r *TagResource) List(ctx context.Context, accountID, search string) ([]mod
 func (r *TagResource) Create(ctx context.Context, accountID string, body *models.CreateTagRequest) (*models.Tag, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
 
-	var out models.Tag
 	path := "/accounts/" + url.PathEscape(accountID) + "/tags"
-	_, err := r.http.NewRequest(http.MethodPost, path).WithBody(body).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.Tag](ctx, r.http.NewRequest(http.MethodPost, path).WithBody(body))
 }
 
 // Update updates a tag's name and/or color. Nil request fields are left
@@ -63,13 +52,8 @@ func (r *TagResource) Create(ctx context.Context, accountID string, body *models
 func (r *TagResource) Update(ctx context.Context, accountID, tagID string, body *models.UpdateTagRequest) (*models.Tag, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
 
-	var out models.Tag
 	path := "/accounts/" + url.PathEscape(accountID) + "/tags/" + url.PathEscape(tagID)
-	_, err := r.http.NewRequest(http.MethodPut, path).WithBody(body).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.Tag](ctx, r.http.NewRequest(http.MethodPut, path).WithBody(body))
 }
 
 // Delete deletes a tag; pass force=true to request detachment from associated

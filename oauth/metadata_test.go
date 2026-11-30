@@ -239,3 +239,19 @@ func TestDiscoveryRequiresTheRequestedIssuer(t *testing.T) {
 		}
 	}
 }
+
+func TestDiscoveryRejectsNonHTTPSInputWithoutEchoingIt(t *testing.T) {
+	for _, base := range []string{"user:secret@host", "http://user:secret@example.com", "ftp://example.com", "://bad"} {
+		_, err := DiscoverProtectedResource(context.Background(), base, nil)
+		if !errors.Is(err, ErrInsecureEndpoint) || strings.Contains(err.Error(), "secret") {
+			t.Errorf("DiscoverProtectedResource(%q) = %v, want ErrInsecureEndpoint without the input", base, err)
+		}
+	}
+}
+
+func TestConfigsWithoutHTTPClientShareOneClient(t *testing.T) {
+	first, second := &Config{}, &Config{}
+	if first.httpClient() != second.httpClient() {
+		t.Fatal("each Config built its own default HTTP client")
+	}
+}

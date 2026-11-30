@@ -70,19 +70,11 @@ type CreateFieldDefinitionRequest struct {
 
 // MarshalJSON preserves the API's three regex states: omitted, string, or null.
 func (r CreateFieldDefinitionRequest) MarshalJSON() ([]byte, error) {
+	type plain CreateFieldDefinitionRequest
 	return json.Marshal(struct {
-		Type       string `json:"type"`
-		Name       string `json:"name"`
-		Regex      any    `json:"regex,omitempty"`
-		IsRequired *bool  `json:"is_required,omitempty"`
-		IsActive   *bool  `json:"is_active,omitempty"`
-	}{
-		Type:       r.Type,
-		Name:       r.Name,
-		Regex:      regexRequestValue(r.Regex, r.ClearRegex),
-		IsRequired: r.IsRequired,
-		IsActive:   r.IsActive,
-	})
+		plain
+		Regex *Nullable[string] `json:"regex,omitempty"`
+	}{plain(r), tristate(r.Regex, r.ClearRegex)})
 }
 
 // UpdateFieldDefinitionRequest is the body for PUT /accounts/{id}/fields/{fid}.
@@ -104,29 +96,11 @@ type UpdateFieldDefinitionRequest struct {
 
 // MarshalJSON preserves the API's three regex states: omitted, string, or null.
 func (r UpdateFieldDefinitionRequest) MarshalJSON() ([]byte, error) {
+	type plain UpdateFieldDefinitionRequest
 	return json.Marshal(struct {
-		Type       *string `json:"type,omitempty"`
-		Name       *string `json:"name,omitempty"`
-		Regex      any     `json:"regex,omitempty"`
-		IsRequired *bool   `json:"is_required,omitempty"`
-		IsActive   *bool   `json:"is_active,omitempty"`
-	}{
-		Type:       r.Type,
-		Name:       r.Name,
-		Regex:      regexRequestValue(r.Regex, r.ClearRegex),
-		IsRequired: r.IsRequired,
-		IsActive:   r.IsActive,
-	})
-}
-
-func regexRequestValue(regex *string, clear bool) any {
-	if clear {
-		return (*string)(nil)
-	}
-	if regex != nil {
-		return *regex
-	}
-	return nil
+		plain
+		Regex *Nullable[string] `json:"regex,omitempty"`
+	}{plain(r), tristate(r.Regex, r.ClearRegex)})
 }
 
 // ListFieldDefinitionsParams are the query parameters for GET /accounts/{id}/fields.

@@ -213,7 +213,7 @@ type CostEstimate struct {
 	// Message is the human-readable explanation for the current block state, or null.
 	Message *string `json:"message"`
 	// Total is the resend endpoint's total credit cost.
-	Total float64 `json:"total,omitempty"`
+	Total float64 `json:"total"`
 	// HasSufficientCredits reports whether the resend can be funded.
 	HasSufficientCredits bool `json:"has_sufficient_credits"`
 }

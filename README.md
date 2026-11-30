@@ -5,10 +5,10 @@
 [![CI](https://github.com/assinafy/golang-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/assinafy/golang-sdk/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/assinafy/golang-sdk/v2.svg)](https://pkg.go.dev/github.com/assinafy/golang-sdk/v2)
 
-Cliente Go sem dependências de terceiros para as 147 operações de produção e 157 de staging da
-[API Assinafy v1](https://api.assinafy.com.br/v1/docs). Requer Go 1.26+, TLS 1.2+
-e usa a biblioteca padrão. A referência completa de métodos, campos de requisição,
-respostas, autenticação e erros está em [docs/API.md](docs/API.md).
+Cliente Go, só com a biblioteca padrão, para as 143 operações de integração da [API Assinafy v1](https://api.assinafy.com.br/v1/docs),
+autenticado por chave de API ou OAuth; login, senha, 2FA e chaves de API ficam no app.
+Requer Go 1.26+ e TLS 1.2+. Métodos, campos de requisição, respostas, autenticação e
+erros estão em [docs/API.md](docs/API.md).
 
 ## Instalação e cliente
 
@@ -37,8 +37,8 @@ falha, `*errors.NetworkError` para transporte e erros que envolvem
 
 Defina `ASSINAFY_API_KEY`, `ASSINAFY_ACCOUNT_ID`, `ASSINAFY_PDF_PATH`,
 `ASSINAFY_SIGNER_NAME` e `ASSINAFY_SIGNER_EMAIL`, então execute `go run main.go`.
-O exemplo usa o sandbox, envia uma notificação real e espera a assinatura por até
-30 minutos. Use um endereço `example.com` somente quando não quiser entrega.
+O exemplo usa o ambiente de teste, envia uma notificação real e espera a assinatura por até
+30 minutos. O e-mail precisa ser entregável (400 `InvalidEmail` caso contrário).
 
 ```go
 package main
@@ -124,7 +124,7 @@ exigem páginas e campos com coordenadas de 150 DPI; o fluxo `virtual` não exig
 ## Verificação, notificação e assinatura
 
 - `Email`: notificação e OTP por e-mail.
-- `Whatsapp`: notificação e OTP por WhatsApp; o sandbox pode responder 403 conforme o plano.
+- `Whatsapp`: notificação e OTP por WhatsApp; exige o recurso no plano (403 `PlanRestricted`).
 - `IdDocumentFaceMatchBasic`: captura biométrica hospedada, CPF válido, consentimento
   explícito e revisão pela conta quando o resultado fica `InReview`.
 - `DigitalCertificate`: ICP-Brasil A1/A3 via Web PKI, CPF correspondente, assignment
@@ -149,9 +149,9 @@ com signatário `Embedded: true` e verificação Email ou WhatsApp. OAuth não c
 sessões. Carregue a URL devolvida sem registrá-la; cada abertura exige nova sessão.
 [Payloads e fluxos](docs/API.md#envelope-request-and-response-payloads).
 
-Criação por template com `IdempotencyKey` delega validação e recuperação de tentativas à API.
-Em staging, `ScheduledSends` agenda envios; `Documents.SetWatchers` define observadores.
-Capacidades, histórico de entrega e custo de lembrete do envelope estão na [referência](docs/API.md#scheduled-sends-and-document-participants).
+Template com `IdempotencyKey` delega validação e novas tentativas à API. `ScheduledSends`
+agenda envios, `Documents.SetWatchers` define observadores e `Documents.Cancel` cancela
+um documento pendente sem apagá-lo; veja a [referência](docs/API.md#scheduled-sends-and-document-participants).
 
 ## OAuth de marketplace
 
@@ -186,10 +186,10 @@ voltam como `[]byte` e devem ser gravados com permissões restritas.
 
 ## Referência e desenvolvimento
 
-- [docs/API.md](docs/API.md): 157 operações, payloads completos, paginação e binários.
+- [docs/API.md](docs/API.md): 143 operações, payloads completos, paginação e binários.
 - [Go Reference](https://pkg.go.dev/github.com/assinafy/golang-sdk/v2): todos os símbolos exportados.
 - [SECURITY.md](SECURITY.md): comunicação privada de vulnerabilidades.
-- Modelos, contratos, campos, templates, atividades, MFA e preferências estão na
+- Modelos, contratos, campos, templates, atividades e preferências estão na
   referência completa; o README mantém apenas o fluxo principal executável.
 
 ```bash

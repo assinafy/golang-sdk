@@ -2,12 +2,14 @@ package resources
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
 	"reflect"
 	"testing"
 
+	sdkerrors "github.com/assinafy/golang-sdk/v2/errors"
 	"github.com/assinafy/golang-sdk/v2/models"
 )
 
@@ -66,5 +68,26 @@ func TestSignerDocumentsListEncodesDocumentFilters(t *testing.T) {
 	_, err := r.List(context.Background(), "signer1", "code-1", &models.ListParams{Status: "pending_signature", Method: "collect"})
 	if err != nil {
 		t.Fatalf("List: %v", err)
+	}
+}
+
+func TestSignerDocumentsDownloadPublicReturnsTheRedirect(t *testing.T) {
+	followed := false
+	httpClient, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/expired" {
+			followed = true
+			return
+		}
+		assertNoClientAuth(t, r)
+		w.Header().Set("Location", "/expired?token=secret-link")
+		w.WriteHeader(http.StatusFound)
+	})
+	_, err := NewSignerDocumentResource(httpClient).DownloadPublic(context.Background(), "s1", "d1", "original")
+	var apiErr *sdkerrors.APIError
+	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusFound || apiErr.Headers.Get("Location") != "" {
+		t.Fatalf("DownloadPublic error = %v, want a 302 APIError without Location", err)
+	}
+	if followed {
+		t.Error("DownloadPublic followed the expired-link redirect")
 	}
 }

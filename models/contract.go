@@ -2,21 +2,6 @@ package models
 
 import "encoding/json"
 
-// Nullable is a nullable request field. A nil *Nullable omits the field, an
-// empty Nullable sends null, and NullableValue sends a value, including false
-// or zero. Construct fields in Go; this encoder does not support decoding
-// persisted request JSON. Keep encoded JSON bytes when persisting a request.
-type Nullable[T any] struct {
-	// Value is the value to send; nil sends JSON null.
-	Value *T
-}
-
-// NullableValue constructs a request field containing value.
-func NullableValue[T any](value T) *Nullable[T] { return &Nullable[T]{Value: &value} }
-
-// MarshalJSON encodes the value or an explicit JSON null.
-func (n Nullable[T]) MarshalJSON() ([]byte, error) { return json.Marshal(n.Value) }
-
 // ContractStatus is the lifecycle state of tracked contract terms.
 type ContractStatus string
 

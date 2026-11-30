@@ -13,6 +13,13 @@ func TestScheduledSendCompletionPayload(t *testing.T) {
 	if send.EnvelopeID == nil || *send.EnvelopeID != "envelope" || send.ProcessedAt == nil || send.Status != "sent" {
 		t.Fatalf("send = %+v", send)
 	}
+	var held ScheduledSend
+	if err := json.Unmarshal([]byte(`{"id":"held","status":"pending","next_attempt_at":"2026-12-02T09:00:00Z"}`), &held); err != nil {
+		t.Fatal(err)
+	}
+	if held.NextAttemptAt == nil || held.NextAttemptAt.String() != "2026-12-02T09:00:00Z" {
+		t.Errorf("next_attempt_at = %v", held.NextAttemptAt)
+	}
 	encoded, err := json.Marshal(send)
 	if err != nil {
 		t.Fatal(err)
@@ -21,7 +28,7 @@ func TestScheduledSendCompletionPayload(t *testing.T) {
 	if err := json.Unmarshal(encoded, &fields); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"assignment_id", "failure_reason"} {
+	for _, name := range []string{"assignment_id", "failure_reason", "next_attempt_at"} {
 		if value, exists := fields[name]; !exists || value != nil {
 			t.Errorf("%s = %v, present %v", name, value, exists)
 		}

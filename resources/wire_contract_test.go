@@ -28,88 +28,8 @@ func TestDocumentedOperationWireContracts(t *testing.T) {
 	}
 
 	ctx := context.Background()
-	token := "reset-token"
 	step := 2
 	tests := []wireCase{
-		{
-			name: "authentication login", method: http.MethodPost, path: "/login",
-			body:     models.LoginRequest{Email: "ada@example.test", Password: "old-secret"},
-			response: `{"status":200,"data":{"access_token":"login-token","user":{"id":"u1","name":"Ada","email":"ada@example.test"},"accounts":[]}}`,
-			call: func(httpClient *internal.HTTPClient) error {
-				got, err := NewAuthenticationResource(httpClient).Login(ctx, &models.LoginRequest{Email: "ada@example.test", Password: "old-secret"})
-				if err == nil && (got.AccessToken != "login-token" || got.User.ID != "u1") {
-					return fmt.Errorf("decoded login response = %+v", got)
-				}
-				return err
-			},
-		},
-		{
-			name: "authentication social login", method: http.MethodPost, path: "/authentication/social-login",
-			body:     models.SocialLoginRequest{Provider: "google", Token: "identity-token", HasAcceptedTerms: true},
-			response: `{"status":200,"data":{"access_token":"social-token","user":{"id":"u2","name":"Grace","email":"grace@example.test"},"accounts":[]}}`,
-			call: func(httpClient *internal.HTTPClient) error {
-				got, err := NewAuthenticationResource(httpClient).SocialLogin(ctx, &models.SocialLoginRequest{Provider: "google", Token: "identity-token", HasAcceptedTerms: true})
-				if err == nil && (got.AccessToken != "social-token" || got.User.ID != "u2") {
-					return fmt.Errorf("decoded social login response = %+v", got)
-				}
-				return err
-			},
-		},
-		{
-			name: "authentication create API key", method: http.MethodPost, path: "/users/api-keys", authenticated: true,
-			body:     models.CreateAPIKeyRequest{Password: "current-secret"},
-			response: `{"status":200,"data":{"api_key":"issued-key"}}`,
-			call: func(httpClient *internal.HTTPClient) error {
-				got, err := NewAuthenticationResource(httpClient).CreateAPIKey(ctx, &models.CreateAPIKeyRequest{Password: "current-secret"})
-				if err == nil && (got.APIKey == nil || *got.APIKey != "issued-key") {
-					return fmt.Errorf("decoded API-key response = %+v", got)
-				}
-				return err
-			},
-		},
-		{
-			name: "authentication delete API key", method: http.MethodDelete, path: "/users/api-keys", authenticated: true,
-			response: `{"status":200,"data":[]}`,
-			call: func(httpClient *internal.HTTPClient) error {
-				return NewAuthenticationResource(httpClient).DeleteAPIKey(ctx)
-			},
-		},
-		{
-			name: "authentication change password", method: http.MethodPut, path: "/authentication/change-password", authenticated: true,
-			body:     models.ChangePasswordRequest{Email: "ada@example.test", Password: "old-secret", NewPassword: "new-secret"},
-			response: `{"status":200,"data":{"email":"ada@example.test"}}`,
-			call: func(httpClient *internal.HTTPClient) error {
-				got, err := NewAuthenticationResource(httpClient).ChangePassword(ctx, &models.ChangePasswordRequest{Email: "ada@example.test", Password: "old-secret", NewPassword: "new-secret"})
-				if err == nil && got.Email != "ada@example.test" {
-					return fmt.Errorf("decoded change-password response = %+v", got)
-				}
-				return err
-			},
-		},
-		{
-			name: "authentication request password reset", method: http.MethodPut, path: "/authentication/request-password-reset",
-			body:     models.RequestPasswordResetRequest{Email: "ada@example.test"},
-			response: `{"status":200,"data":{"email":"ada@example.test"}}`,
-			call: func(httpClient *internal.HTTPClient) error {
-				got, err := NewAuthenticationResource(httpClient).RequestPasswordReset(ctx, &models.RequestPasswordResetRequest{Email: "ada@example.test"})
-				if err == nil && got.Email != "ada@example.test" {
-					return fmt.Errorf("decoded request-reset response = %+v", got)
-				}
-				return err
-			},
-		},
-		{
-			name: "authentication reset password", method: http.MethodPut, path: "/authentication/reset-password",
-			body:     models.ResetPasswordRequest{Email: "ada@example.test", Token: &token, NewPassword: "new-secret"},
-			response: `{"status":200,"data":{"email":"ada@example.test"}}`,
-			call: func(httpClient *internal.HTTPClient) error {
-				got, err := NewAuthenticationResource(httpClient).ResetPassword(ctx, &models.ResetPasswordRequest{Email: "ada@example.test", Token: &token, NewPassword: "new-secret"})
-				if err == nil && got.Email != "ada@example.test" {
-					return fmt.Errorf("decoded reset-password response = %+v", got)
-				}
-				return err
-			},
-		},
 		{
 			name: "assignment decline", method: http.MethodPut, path: "/documents/doc%2F1/assignments/asg%2F1/reject",
 			query: url.Values{"signer-access-code": {"sign-code"}},
@@ -189,11 +109,11 @@ func TestDocumentedOperationWireContracts(t *testing.T) {
 			},
 		},
 		{
-			name: "public signer document download", method: http.MethodGet,
-			path:          "/signers/signer%2F1/documents/document%2F1/download/certificate-page",
+			name: "legacy public signer document download", method: http.MethodGet,
+			path:          "/signers/signer%2F1/documents/document%2F1/download/original",
 			responseBytes: []byte("PDF"),
 			call: func(httpClient *internal.HTTPClient) error {
-				got, err := NewSignerDocumentResource(httpClient).DownloadPublic(ctx, "signer/1", "document/1", "certificate-page")
+				got, err := NewSignerDocumentResource(httpClient).DownloadPublic(ctx, "signer/1", "document/1", "original")
 				if err == nil && !bytes.Equal(got, []byte("PDF")) {
 					return fmt.Errorf("downloaded signer document = %q", got)
 				}
@@ -338,7 +258,6 @@ func TestAdditionalMethodWireContracts(t *testing.T) {
 	fieldName := "Reference"
 	signerName := "Ada Updated"
 	tagName := "Priority"
-	maskedKey := "issued****"
 	agreementCode := "550E8400-E29B-41D4-A716-446655440000"
 	inactive, signing := false, true
 	endpointName, endpointID := "ERP", "ep/1"
@@ -458,21 +377,13 @@ func TestAdditionalMethodWireContracts(t *testing.T) {
 			want: []models.WhatsAppNotification{{Header: "Sign", SignerID: "signer-1"}},
 		},
 		{
-			name: "assignment legacy signing info", method: http.MethodGet, path: "/sign",
+			name: "assignment signing info", method: http.MethodGet, path: "/sign",
 			query:    url.Values{"signer-access-code": {"sign-code"}},
 			response: `{"status":200,"data":{"id":"document-1","name":"Contract","status":"ready"}}`,
 			call: func(h *internal.HTTPClient) (any, error) {
 				return NewAssignmentResource(h).GetSigningInfo(ctx, "sign-code")
 			},
 			want: &models.Document{ID: "document-1", Name: "Contract", Status: models.StatusReady},
-		},
-		{
-			name: "authentication get API key", method: http.MethodGet, path: "/users/api-keys", authenticated: true,
-			response: `{"status":200,"data":{"api_key":"issued****"}}`,
-			call: func(h *internal.HTTPClient) (any, error) {
-				return NewAuthenticationResource(h).GetAPIKey(ctx)
-			},
-			want: &models.APIKeyResult{APIKey: &maskedKey},
 		},
 		{
 			name: "document upload", method: http.MethodPost, path: "/accounts/acc%2F1/documents", authenticated: true,
@@ -563,7 +474,7 @@ func TestAdditionalMethodWireContracts(t *testing.T) {
 			want: []models.Tag{{ID: "tag-1", Name: "Legal"}},
 		},
 		{
-			name: "document legacy detach tag", method: http.MethodDelete,
+			name: "document detach tag", method: http.MethodDelete,
 			path: "/accounts/acc%2F1/documents/doc%2F1/tags/tag%2F1", authenticated: true,
 			response: `{"status":200,"data":{"detached":true}}`,
 			call: func(h *internal.HTTPClient) (any, error) {
@@ -697,7 +608,7 @@ func TestAdditionalMethodWireContracts(t *testing.T) {
 			},
 		},
 		{
-			name: "signer legacy confirm data", method: http.MethodPut,
+			name: "signer confirm data", method: http.MethodPut,
 			path:     "/documents/doc%2F1/signers/confirm-data",
 			query:    url.Values{"signer-access-code": {"sign-code"}},
 			jsonBody: models.ConfirmSignerDataRequest{FullName: &signerName},
@@ -734,7 +645,7 @@ func TestAdditionalMethodWireContracts(t *testing.T) {
 			want: &models.Tag{ID: "tag/1", Name: "Priority"},
 		},
 		{
-			name: "tag legacy delete", method: http.MethodDelete, path: "/accounts/acc%2F1/tags/tag%2F1", authenticated: true,
+			name: "tag delete", method: http.MethodDelete, path: "/accounts/acc%2F1/tags/tag%2F1", authenticated: true,
 			query:    url.Values{"force": {"true"}},
 			response: `{"status":200,"data":{"deleted":true}}`,
 			call: func(h *internal.HTTPClient) (any, error) {
@@ -865,59 +776,6 @@ func TestAdditionalMethodWireContracts(t *testing.T) {
 				return got.Data, nil
 			},
 			want: []models.WebhookDispatch{{ID: "d1", Event: "document_ready", EndpointID: &endpointID, Delivered: true}},
-		},
-		{
-			name: "authentication verify MFA", method: http.MethodPost, path: "/authentication/mfa/verify",
-			jsonBody: models.VerifyMFARequest{MFAToken: "challenge", Code: "123456"},
-			response: `{"status":200,"data":{"access_token":"mfa-token","user":{"id":"u1"},"accounts":[]}}`,
-			call: func(h *internal.HTTPClient) (any, error) {
-				return NewAuthenticationResource(h).VerifyMFA(ctx, &models.VerifyMFARequest{MFAToken: "challenge", Code: "123456"})
-			},
-			want: &models.AuthenticationResult{AccessToken: "mfa-token", User: models.User{ID: "u1"}, Accounts: []models.WorkspaceListItem{}},
-		},
-		{
-			name: "user list MFA methods", method: http.MethodGet, path: "/users/self/mfa", authenticated: true,
-			response: `{"status":200,"data":{"methods":[{"id":"m1","type":"Totp","label":"Phone","confirmed_at":"2026-09-09T14:21:03Z","last_used_at":null}],"recovery_codes_remaining":8}}`,
-			call: func(h *internal.HTTPClient) (any, error) {
-				return NewUserResource(h).ListMFAMethods(ctx)
-			},
-			want: &models.MFAStatus{Methods: []models.MFAMethod{{ID: "m1", Type: "Totp", Label: "Phone", ConfirmedAt: &confirmedAt}}, RecoveryCodesRemaining: 8},
-		},
-		{
-			name: "user start TOTP enrollment", method: http.MethodPost, path: "/users/self/mfa/totp", authenticated: true,
-			jsonBody: map[string]any{"label": "Phone"},
-			response: `{"status":200,"data":{"id":"m1","secret":"GEZDGNBV","provisioning_uri":"otpauth://totp/x"}}`,
-			call: func(h *internal.HTTPClient) (any, error) {
-				return NewUserResource(h).StartTOTPEnrollment(ctx, "Phone")
-			},
-			want: &models.TOTPEnrollment{ID: "m1", Secret: "GEZDGNBV", ProvisioningURI: "otpauth://totp/x"},
-		},
-		{
-			name: "user confirm TOTP enrollment", method: http.MethodPut, path: "/users/self/mfa/totp/confirm", authenticated: true,
-			jsonBody: models.ConfirmTOTPRequest{ID: "m1", Code: "123456", ReauthCode: "654321"},
-			response: `{"status":200,"data":{"recovery_codes":["ABCD-EFGH-JKMN"]}}`,
-			call: func(h *internal.HTTPClient) (any, error) {
-				return NewUserResource(h).ConfirmTOTPEnrollment(ctx, &models.ConfirmTOTPRequest{ID: "m1", Code: "123456", ReauthCode: "654321"})
-			},
-			want: []string{"ABCD-EFGH-JKMN"},
-		},
-		{
-			name: "user regenerate recovery codes", method: http.MethodPost, path: "/users/self/mfa/recovery-codes", authenticated: true,
-			jsonBody: map[string]any{"password": "current-secret"},
-			response: `{"status":200,"data":{"recovery_codes":["WXYZ-ABCD-EFGH"]}}`,
-			call: func(h *internal.HTTPClient) (any, error) {
-				return NewUserResource(h).RegenerateRecoveryCodes(ctx, &models.MFAReauthRequest{Password: "current-secret"})
-			},
-			want: []string{"WXYZ-ABCD-EFGH"},
-		},
-		{
-			name: "user remove MFA method", method: http.MethodDelete, path: "/users/self/mfa/m%2F1", authenticated: true,
-			jsonBody: map[string]any{"code": "123456"},
-			response: `{"status":200,"data":{"is_mfa_enabled":false}}`,
-			call: func(h *internal.HTTPClient) (any, error) {
-				return NewUserResource(h).RemoveMFAMethod(ctx, "m/1", &models.MFAReauthRequest{Code: "123456"})
-			},
-			want: false,
 		},
 	}
 

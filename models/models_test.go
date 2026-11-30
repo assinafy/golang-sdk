@@ -12,10 +12,10 @@ func TestListParamsSetDefaults(t *testing.T) {
 		input    ListParams
 		expected ListParams
 	}{
-		{"zero values", ListParams{}, ListParams{Page: 1, PerPage: 25}},
-		{"custom page", ListParams{Page: 5}, ListParams{Page: 5, PerPage: 25}},
+		{"zero values", ListParams{}, ListParams{Page: 1, PerPage: 20}},
+		{"custom page", ListParams{Page: 5}, ListParams{Page: 5, PerPage: 20}},
 		{"custom per-page", ListParams{PerPage: 50}, ListParams{Page: 1, PerPage: 50}},
-		{"per-page over max", ListParams{PerPage: 150}, ListParams{Page: 1, PerPage: 100}},
+		{"per-page over max", ListParams{PerPage: 150}, ListParams{Page: 1, PerPage: 50}},
 		{"all set", ListParams{Page: 2, PerPage: 50, Search: "test", Sort: "-created_at"}, ListParams{Page: 2, PerPage: 50, Search: "test", Sort: "-created_at"}},
 	}
 	for _, tc := range tests {
@@ -284,7 +284,7 @@ func TestUpdateTagRequestMarshal(t *testing.T) {
 	}{
 		{"name only", UpdateTagRequest{Name: &name}, `{"name":"Renamed"}`},
 		{"color only", UpdateTagRequest{Color: &color}, `{"color":"112233"}`},
-		{"name and color", UpdateTagRequest{Name: &name, Color: &color}, `{"color":"112233","name":"Renamed"}`},
+		{"name and color", UpdateTagRequest{Name: &name, Color: &color}, `{"name":"Renamed","color":"112233"}`},
 		{"clear color", UpdateTagRequest{ClearColor: true}, `{"color":null}`},
 		{"clear color wins over color", UpdateTagRequest{Color: &color, ClearColor: true}, `{"color":null}`},
 		{"empty leaves all unchanged", UpdateTagRequest{}, `{}`},
@@ -310,9 +310,9 @@ func TestCreateTagRequestMarshal(t *testing.T) {
 		want string
 	}{
 		{"omit color", CreateTagRequest{Name: "Tag"}, `{"name":"Tag"}`},
-		{"set color", CreateTagRequest{Name: "Tag", Color: &color}, `{"color":"112233","name":"Tag"}`},
-		{"null color", CreateTagRequest{Name: "Tag", ClearColor: true}, `{"color":null,"name":"Tag"}`},
-		{"null wins", CreateTagRequest{Name: "Tag", Color: &color, ClearColor: true}, `{"color":null,"name":"Tag"}`},
+		{"set color", CreateTagRequest{Name: "Tag", Color: &color}, `{"name":"Tag","color":"112233"}`},
+		{"null color", CreateTagRequest{Name: "Tag", ClearColor: true}, `{"name":"Tag","color":null}`},
+		{"null wins", CreateTagRequest{Name: "Tag", Color: &color, ClearColor: true}, `{"name":"Tag","color":null}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := json.Marshal(tc.req)
@@ -378,8 +378,8 @@ func TestWebhookDispatchListParamsSetDefaults(t *testing.T) {
 	}
 	p = WebhookDispatchListParams{PerPage: 500}
 	p.SetDefaults()
-	if p.PerPage != 100 {
-		t.Errorf("expected PerPage clamped to 100, got %d", p.PerPage)
+	if p.PerPage != 50 {
+		t.Errorf("expected PerPage clamped to 50, got %d", p.PerPage)
 	}
 }
 
@@ -628,5 +628,23 @@ func TestStartCertificateSignatureResultDecoding(t *testing.T) {
 	}
 	if complete.SignerName != "EXAMPLE SIGNER:00000000000" {
 		t.Fatalf("complete = %+v", complete)
+	}
+}
+
+func TestCostEstimateKeepsZeroResendTotal(t *testing.T) {
+	var estimate CostEstimate
+	if err := json.Unmarshal([]byte(`{"total":0,"has_sufficient_credits":true}`), &estimate); err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(estimate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(encoded, &fields); err != nil {
+		t.Fatal(err)
+	}
+	if total, ok := fields["total"]; !ok || total != 0.0 {
+		t.Errorf("re-encoded total = %v (present %v), want 0", total, ok)
 	}
 }

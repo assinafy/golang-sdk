@@ -46,24 +46,14 @@ func (r *ContractResource) List(ctx context.Context, accountID string, params *m
 		}
 	}
 	applyListParams(req, list)
-	var out []models.DocumentContract
-	resp, err := req.Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return paginated(out, resp), nil
+	return fetchPage[models.DocumentContract](ctx, req)
 }
 
 // Get returns contract terms with amendments, or this document's amendment link,
 // using client authentication. A document without terms returns a 404 APIError.
 // GET /accounts/{account_id}/documents/{document_id}/contract.
 func (r *ContractResource) Get(ctx context.Context, accountID, documentID string) (*models.ContractResult, error) {
-	var out models.ContractResult
-	_, err := r.http.NewRequest(http.MethodGet, r.contractPath(accountID, documentID)).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.ContractResult](ctx, r.http.NewRequest(http.MethodGet, r.contractPath(accountID, documentID)))
 }
 
 // Set sends SetDocumentContractRequest using client authentication and returns
@@ -72,12 +62,7 @@ func (r *ContractResource) Get(ctx context.Context, accountID, documentID string
 // Send the read UpdatedAt to reject concurrent edits with 409 ContractChanged.
 // PUT /accounts/{account_id}/documents/{document_id}/contract.
 func (r *ContractResource) Set(ctx context.Context, accountID, documentID string, body *models.SetDocumentContractRequest) (*models.ContractResult, error) {
-	var out models.ContractResult
-	_, err := r.http.NewRequest(http.MethodPut, r.contractPath(accountID, documentID)).WithBody(body).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.ContractResult](ctx, r.http.NewRequest(http.MethodPut, r.contractPath(accountID, documentID)).WithBody(body))
 }
 
 // Related returns the root contract and its amendment family using client
@@ -92,16 +77,11 @@ func (r *ContractResource) Related(ctx context.Context, accountID, documentID st
 // document and its name; other ContractListParams fields are ignored.
 // GET /accounts/{account_id}/documents/{document_id}/contract/related.
 func (r *ContractResource) RelatedWithParams(ctx context.Context, accountID, documentID string, params *models.ContractListParams) (*models.DocumentContract, error) {
-	var out models.DocumentContract
 	req := r.http.NewRequest(http.MethodGet, r.contractPath(accountID, documentID)+"/related")
 	if params != nil {
 		req.WithQuery("expand", params.Expand)
 	}
-	_, err := req.Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.DocumentContract](ctx, req)
 }
 
 // Renew sends RenewContractRequest using client authentication and returns the
@@ -109,12 +89,7 @@ func (r *ContractResource) RelatedWithParams(ctx context.Context, accountID, doc
 // renewal. UpdatedAt optionally rejects concurrent changes with 409.
 // POST /accounts/{account_id}/documents/{document_id}/contract/renew.
 func (r *ContractResource) Renew(ctx context.Context, accountID, documentID string, body *models.RenewContractRequest) (*models.DocumentContract, error) {
-	var out models.DocumentContract
-	_, err := r.http.NewRequest(http.MethodPost, r.contractPath(accountID, documentID)+"/renew").WithBody(body).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.DocumentContract](ctx, r.http.NewRequest(http.MethodPost, r.contractPath(accountID, documentID)+"/renew").WithBody(body))
 }
 
 // Terminate sends the optional TerminateContractRequest using client authentication,
@@ -125,12 +100,7 @@ func (r *ContractResource) Terminate(ctx context.Context, accountID, documentID 
 	if body == nil {
 		body = &models.TerminateContractRequest{}
 	}
-	var out models.DocumentContract
-	_, err := r.http.NewRequest(http.MethodPost, r.contractPath(accountID, documentID)+"/terminate").WithBody(body).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.DocumentContract](ctx, r.http.NewRequest(http.MethodPost, r.contractPath(accountID, documentID)+"/terminate").WithBody(body))
 }
 
 func (r *ContractResource) contractPath(accountID, documentID string) string {

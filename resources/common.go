@@ -5,8 +5,8 @@
 // to ClientOptions.AccountID when it is empty. Signer-facing methods authenticate
 // with their signer access code alone: they never send the client's API key or
 // bearer token, and an empty code is rejected with errors.ErrInvalidInput before
-// any request. Public/authentication methods need no client credential unless
-// their comments say otherwise.
+// any request. Public methods need no client credential unless their comments
+// say otherwise.
 //
 // The API reports its request quota in X-Rate-Limit-* headers and answers 429
 // with Retry-After once it is spent; read them with (*errors.APIError).RateLimit.
@@ -18,6 +18,8 @@
 package resources
 
 import (
+	"cmp"
+	"context"
 	"net/http"
 	"strconv"
 
@@ -28,10 +30,7 @@ import (
 
 // resolveAccountID returns id when set, otherwise the configured fallback.
 func resolveAccountID(id, fallback string) string {
-	if id != "" {
-		return id
-	}
-	return fallback
+	return cmp.Or(id, fallback)
 }
 
 func nonNil[T any](values []T) []T {
@@ -70,26 +69,43 @@ func applyStatsParams(req *internal.Request, params *models.StatsParams) {
 }
 
 func paginated[T any](data []T, resp *internal.Response) *models.PaginatedResult[T] {
-	return &models.PaginatedResult[T]{Data: data, Pagination: extractPagination(resp.Headers)}
-}
-
-func extractPagination(headers http.Header) models.PaginationMeta {
-	return models.PaginationMeta{
-		CurrentPage: parseHeaderInt(headers, "X-Pagination-Current-Page"),
-		TotalCount:  parseHeaderInt(headers, "X-Pagination-Total-Count"),
-		PageCount:   parseHeaderInt(headers, "X-Pagination-Page-Count"),
-		PerPage:     parseHeaderInt(headers, "X-Pagination-Per-Page"),
+	return &models.PaginatedResult[T]{
+		Data: data,
+		Pagination: models.PaginationMeta{
+			CurrentPage: parseHeaderInt(resp.Headers, "X-Pagination-Current-Page"),
+			TotalCount:  parseHeaderInt(resp.Headers, "X-Pagination-Total-Count"),
+			PageCount:   parseHeaderInt(resp.Headers, "X-Pagination-Page-Count"),
+			PerPage:     parseHeaderInt(resp.Headers, "X-Pagination-Per-Page"),
+		},
 	}
 }
 
 func parseHeaderInt(headers http.Header, name string) int {
-	v := headers.Get(name)
-	if v == "" {
-		return 0
-	}
-	n, err := strconv.Atoi(v)
-	if err != nil {
-		return 0
-	}
+	n, _ := strconv.Atoi(headers.Get(name))
 	return n
+}
+
+func fetch[T any](ctx context.Context, req *internal.Request) (*T, error) {
+	var out T
+	if _, err := req.Execute(ctx, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func fetchList[T any](ctx context.Context, req *internal.Request) ([]T, error) {
+	var out []T
+	if _, err := req.Execute(ctx, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func fetchPage[T any](ctx context.Context, req *internal.Request) (*models.PaginatedResult[T], error) {
+	var out []T
+	resp, err := req.Execute(ctx, &out)
+	if err != nil {
+		return nil, err
+	}
+	return paginated(out, resp), nil
 }

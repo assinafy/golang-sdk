@@ -32,13 +32,8 @@ func NewWebhookResource(httpClient *internal.HTTPClient, accountID string) *Webh
 func (r *WebhookResource) UpdateSubscription(ctx context.Context, accountID string, body *models.UpdateWebhookSubscriptionRequest) (*models.WebhookSubscription, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
 
-	var out models.WebhookSubscription
 	path := "/accounts/" + url.PathEscape(accountID) + "/webhooks/subscriptions"
-	_, err := r.http.NewRequest(http.MethodPut, path).WithBody(body).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.WebhookSubscription](ctx, r.http.NewRequest(http.MethodPut, path).WithBody(body))
 }
 
 // GetSubscription returns the account's oldest WebhookEndpoint as a
@@ -48,13 +43,8 @@ func (r *WebhookResource) UpdateSubscription(ctx context.Context, accountID stri
 func (r *WebhookResource) GetSubscription(ctx context.Context, accountID string) (*models.WebhookSubscription, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
 
-	var out models.WebhookSubscription
 	path := "/accounts/" + url.PathEscape(accountID) + "/webhooks/subscriptions"
-	_, err := r.http.NewRequest(http.MethodGet, path).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.WebhookSubscription](ctx, r.http.NewRequest(http.MethodGet, path))
 }
 
 // Inactivate disables the account webhook subscription. It requires client
@@ -64,25 +54,15 @@ func (r *WebhookResource) GetSubscription(ctx context.Context, accountID string)
 func (r *WebhookResource) Inactivate(ctx context.Context, accountID string) (*models.WebhookSubscription, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
 
-	var out models.WebhookSubscription
 	path := "/accounts/" + url.PathEscape(accountID) + "/webhooks/inactivate"
-	_, err := r.http.NewRequest(http.MethodPut, path).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.WebhookSubscription](ctx, r.http.NewRequest(http.MethodPut, path))
 }
 
 // ListEventTypes uses client authentication and returns the available
 // WebhookEventType payloads.
 // GET /webhooks/event-types.
 func (r *WebhookResource) ListEventTypes(ctx context.Context) ([]models.WebhookEventType, error) {
-	var out []models.WebhookEventType
-	_, err := r.http.NewRequest(http.MethodGet, "/webhooks/event-types").Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
+	return fetchList[models.WebhookEventType](ctx, r.http.NewRequest(http.MethodGet, "/webhooks/event-types"))
 }
 
 // ListDispatches returns WebhookDispatch payloads with X-Pagination metadata,
@@ -97,7 +77,6 @@ func (r *WebhookResource) ListDispatches(ctx context.Context, accountID string, 
 	}
 	p.SetDefaults()
 
-	var out []models.WebhookDispatch
 	req := r.http.NewRequest(http.MethodGet, "/accounts/"+url.PathEscape(accountID)+"/webhooks").
 		WithQuery("page", strconv.Itoa(p.Page)).
 		WithQuery("per-page", strconv.Itoa(p.PerPage))
@@ -112,11 +91,7 @@ func (r *WebhookResource) ListDispatches(ctx context.Context, accountID string, 
 		req.WithQuery("to", strconv.FormatInt(p.To, 10))
 	}
 
-	resp, err := req.Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return paginated(out, resp), nil
+	return fetchPage[models.WebhookDispatch](ctx, req)
 }
 
 // RetryDispatch uses client authentication, creates a new delivery attempt for a
@@ -126,13 +101,8 @@ func (r *WebhookResource) ListDispatches(ctx context.Context, accountID string, 
 func (r *WebhookResource) RetryDispatch(ctx context.Context, accountID, dispatchID string) (*models.WebhookDispatch, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
 
-	var out models.WebhookDispatch
 	path := "/accounts/" + url.PathEscape(accountID) + "/webhooks/" + url.PathEscape(dispatchID) + "/retry"
-	_, err := r.http.NewRequest(http.MethodPost, path).Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.WebhookDispatch](ctx, r.http.NewRequest(http.MethodPost, path))
 }
 
 func (r *WebhookResource) endpointsPath(accountID string) string {
@@ -159,11 +129,7 @@ func (r *WebhookResource) ListEndpoints(ctx context.Context, accountID string) (
 // An empty accountID uses the configured default.
 // GET /accounts/{account_id}/webhooks/endpoints?url={url}.
 func (r *WebhookResource) ListEndpointsByURL(ctx context.Context, accountID, endpointURL string) ([]models.WebhookEndpoint, error) {
-	var out []models.WebhookEndpoint
-	if _, err := r.http.NewRequest(http.MethodGet, r.endpointsPath(accountID)).WithQuery("url", endpointURL).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return fetchList[models.WebhookEndpoint](ctx, r.http.NewRequest(http.MethodGet, r.endpointsPath(accountID)).WithQuery("url", endpointURL))
 }
 
 // CreateEndpoint registers a WebhookEndpoint and returns it. Accounts hold one
@@ -173,14 +139,14 @@ func (r *WebhookResource) ListEndpointsByURL(ctx context.Context, accountID, end
 // and can rotate, but cannot retrieve, an existing secret.
 // POST /accounts/{account_id}/webhooks/endpoints.
 func (r *WebhookResource) CreateEndpoint(ctx context.Context, accountID string, body *models.CreateWebhookEndpointRequest) (*models.WebhookEndpoint, error) {
-	return r.endpoint(ctx, http.MethodPost, r.endpointsPath(accountID), body)
+	return fetch[models.WebhookEndpoint](ctx, r.http.NewRequest(http.MethodPost, r.endpointsPath(accountID)).WithBody(body))
 }
 
 // GetEndpoint returns one WebhookEndpoint. OAuth clients need the account:read
 // scope.
 // GET /accounts/{account_id}/webhooks/endpoints/{endpoint_id}.
 func (r *WebhookResource) GetEndpoint(ctx context.Context, accountID, endpointID string) (*models.WebhookEndpoint, error) {
-	return r.endpoint(ctx, http.MethodGet, r.endpointPath(accountID, endpointID, ""), nil)
+	return fetch[models.WebhookEndpoint](ctx, r.http.NewRequest(http.MethodGet, r.endpointPath(accountID, endpointID, "")))
 }
 
 // UpdateEndpoint changes only the non-nil fields of the request and returns the
@@ -188,7 +154,7 @@ func (r *WebhookResource) GetEndpoint(ctx context.Context, accountID, endpointID
 // when none exists; persist it before use. OAuth clients need webhooks:write.
 // PUT /accounts/{account_id}/webhooks/endpoints/{endpoint_id}.
 func (r *WebhookResource) UpdateEndpoint(ctx context.Context, accountID, endpointID string, body *models.UpdateWebhookEndpointRequest) (*models.WebhookEndpoint, error) {
-	return r.endpoint(ctx, http.MethodPut, r.endpointPath(accountID, endpointID, ""), body)
+	return fetch[models.WebhookEndpoint](ctx, r.http.NewRequest(http.MethodPut, r.endpointPath(accountID, endpointID, "")).WithBody(body))
 }
 
 // DeleteEndpoint stops delivery to an endpoint and frees its slot. Its dispatch
@@ -216,7 +182,11 @@ func (r *WebhookResource) DeleteEndpointByURL(ctx context.Context, accountID, en
 // applications receive secrets on creation, enabling signing, or rotation.
 // GET /accounts/{account_id}/webhooks/endpoints/{endpoint_id}/secret.
 func (r *WebhookResource) GetEndpointSecret(ctx context.Context, accountID, endpointID string) (string, error) {
-	return r.secret(ctx, http.MethodGet, r.endpointPath(accountID, endpointID, "/secret"))
+	out, err := fetch[models.WebhookSecret](ctx, r.http.NewRequest(http.MethodGet, r.endpointPath(accountID, endpointID, "/secret")))
+	if err != nil {
+		return "", err
+	}
+	return out.Secret, nil
 }
 
 // RotateEndpointSecret replaces the endpoint's signing secret and returns the
@@ -239,15 +209,11 @@ func (r *WebhookResource) RotateEndpointSecret(ctx context.Context, accountID, e
 // immediate retirement. Signing must be enabled; an empty accountID uses the default.
 // POST /accounts/{account_id}/webhooks/endpoints/{endpoint_id}/secret/rotate.
 func (r *WebhookResource) RotateEndpointSecretWithRequest(ctx context.Context, accountID, endpointID string, body *models.RotateWebhookSecretRequest) (*models.WebhookSecret, error) {
-	var out models.WebhookSecret
 	req := r.http.NewRequest(http.MethodPost, r.endpointPath(accountID, endpointID, "/secret/rotate"))
 	if body != nil {
 		req.WithBody(body)
 	}
-	if _, err := req.Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.WebhookSecret](ctx, req)
 }
 
 // TestEndpoint sends one webhook_test delivery and returns the manual dispatch.
@@ -256,27 +222,5 @@ func (r *WebhookResource) RotateEndpointSecretWithRequest(ctx context.Context, a
 // authentication; OAuth needs webhooks:write. An empty accountID uses the default.
 // POST /accounts/{account_id}/webhooks/endpoints/{endpoint_id}/test.
 func (r *WebhookResource) TestEndpoint(ctx context.Context, accountID, endpointID string) (*models.WebhookDispatch, error) {
-	var out models.WebhookDispatch
-	if _, err := r.http.NewRequest(http.MethodPost, r.endpointPath(accountID, endpointID, "/test")).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
-}
-
-func (r *WebhookResource) endpoint(ctx context.Context, method, path string, body any) (*models.WebhookEndpoint, error) {
-	var out models.WebhookEndpoint
-	if _, err := r.http.NewRequest(method, path).WithBody(body).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
-}
-
-func (r *WebhookResource) secret(ctx context.Context, method, path string) (string, error) {
-	var out struct {
-		Secret string `json:"secret"`
-	}
-	if _, err := r.http.NewRequest(method, path).Execute(ctx, &out); err != nil {
-		return "", err
-	}
-	return out.Secret, nil
+	return fetch[models.WebhookDispatch](ctx, r.http.NewRequest(http.MethodPost, r.endpointPath(accountID, endpointID, "/test")))
 }

@@ -89,7 +89,7 @@ func Example_pagination() {
 	fmt.Printf("request page=%d per-page=%d\n", params.Page, params.PerPage)
 	fmt.Printf("received=%d total=%d\n", len(page.Data), page.Pagination.TotalCount)
 	// Output:
-	// request page=1 per-page=100
+	// request page=1 per-page=50
 	// received=1 total=42
 }
 

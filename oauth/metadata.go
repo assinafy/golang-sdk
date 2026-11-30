@@ -144,11 +144,8 @@ func DiscoverProtectedResource(ctx context.Context, apiRoot string, httpClient *
 // 8615 the response is the bare metadata object, never the API's envelope.
 func fetchMetadata(ctx context.Context, cfg *Config, base, wellKnownPath string, result any) error {
 	origin, err := url.Parse(strings.TrimRight(base, "/"))
-	if err != nil || origin.Scheme == "" || origin.Host == "" {
-		return fmt.Errorf("assinafy/oauth: %q is not an absolute URL", base)
-	}
-	if !internal.IsHTTPSOrLoopbackURL(origin) {
-		return fmt.Errorf("%w: %q", ErrInsecureEndpoint, redactQuery(origin))
+	if err != nil || !internal.IsHTTPSOrLoopbackURL(origin) {
+		return ErrInsecureEndpoint
 	}
 	origin.Path, origin.RawQuery, origin.Fragment = wellKnownPath, "", ""
 
@@ -157,7 +154,5 @@ func fetchMetadata(ctx context.Context, cfg *Config, base, wellKnownPath string,
 		return fmt.Errorf("assinafy/oauth: build request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
-	client := *cfg.httpClient()
-	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	return cfg.do(&client, req, result)
+	return cfg.do(req, result)
 }

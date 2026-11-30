@@ -157,7 +157,7 @@ type WebhookDispatch struct {
 type WebhookDispatchListParams struct {
 	// Page is one-based; values less than one default to 1.
 	Page int
-	// PerPage defaults to 20 and is clamped to the API maximum of 100.
+	// PerPage defaults to 20 and is clamped to the API maximum of 50.
 	PerPage int
 	// Delivered optionally filters by success or failure; nil applies no filter.
 	Delivered *bool
@@ -177,7 +177,7 @@ func (p *WebhookDispatchListParams) SetDefaults() {
 		p.Page = defaultPage
 	}
 	if p.PerPage <= 0 {
-		p.PerPage = defaultWebhookPerPage
+		p.PerPage = defaultPerPage
 	}
 	if p.PerPage > maxPerPage {
 		p.PerPage = maxPerPage

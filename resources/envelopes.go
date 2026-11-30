@@ -39,12 +39,7 @@ func (r *EnvelopeResource) List(ctx context.Context, accountID string, params *m
 	p.Sort = ""
 	applyListParams(req, &p)
 	req.WithQuery("status", p.Status)
-	var out []models.DocumentEnvelope
-	resp, err := req.Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return paginated(out, resp), nil
+	return fetchPage[models.DocumentEnvelope](ctx, req)
 }
 
 // Create sends CreateEnvelopeRequest with client authentication and returns the
@@ -57,11 +52,7 @@ func (r *EnvelopeResource) Create(ctx context.Context, accountID string, body *m
 	if body != nil && body.IdempotencyKey != "" {
 		req.WithHeader("Idempotency-Key", body.IdempotencyKey)
 	}
-	var out models.DocumentEnvelope
-	if _, err := req.Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.DocumentEnvelope](ctx, req)
 }
 
 // EstimateCost uses client authentication and the creation body to price an
@@ -69,22 +60,14 @@ func (r *EnvelopeResource) Create(ctx context.Context, accountID string, body *m
 // API. An empty accountID uses the configured workspace.
 // POST /accounts/{account_id}/envelopes/estimate-cost.
 func (r *EnvelopeResource) EstimateCost(ctx context.Context, accountID string, body *models.CreateEnvelopeRequest) (*models.CostEstimate, error) {
-	var out models.CostEstimate
-	if _, err := r.http.NewRequest(http.MethodPost, r.path(accountID)+"/estimate-cost").WithBody(body).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.CostEstimate](ctx, r.http.NewRequest(http.MethodPost, r.path(accountID)+"/estimate-cost").WithBody(body))
 }
 
 // Get returns an authenticated envelope's documents, statuses and signers.
 // An empty accountID uses the configured workspace.
 // GET /accounts/{account_id}/envelopes/{envelope_id}.
 func (r *EnvelopeResource) Get(ctx context.Context, accountID, envelopeID string) (*models.DocumentEnvelope, error) {
-	var out models.DocumentEnvelope
-	if _, err := r.http.NewRequest(http.MethodGet, r.path(accountID)+"/"+url.PathEscape(envelopeID)).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.DocumentEnvelope](ctx, r.http.NewRequest(http.MethodGet, r.path(accountID)+"/"+url.PathEscape(envelopeID)))
 }
 
 // Update uses client authentication to change the supplied name, message or
@@ -92,11 +75,7 @@ func (r *EnvelopeResource) Get(ctx context.Context, accountID, envelopeID string
 // works on closed envelopes. An empty accountID uses the configured workspace.
 // PATCH /accounts/{account_id}/envelopes/{envelope_id}.
 func (r *EnvelopeResource) Update(ctx context.Context, accountID, envelopeID string, body *models.UpdateEnvelopeRequest) (*models.DocumentEnvelope, error) {
-	var out models.DocumentEnvelope
-	if _, err := r.http.NewRequest(http.MethodPatch, r.path(accountID)+"/"+url.PathEscape(envelopeID)).WithBody(body).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.DocumentEnvelope](ctx, r.http.NewRequest(http.MethodPatch, r.path(accountID)+"/"+url.PathEscape(envelopeID)).WithBody(body))
 }
 
 // Delete uses client authentication to remove a closed envelope, retaining its
@@ -120,12 +99,7 @@ func (r *EnvelopeResource) Activities(ctx context.Context, accountID, envelopeID
 		p.Search = ""
 		applyListParams(req, &p)
 	}
-	var out []models.EnvelopeActivity
-	resp, err := req.Execute(ctx, &out)
-	if err != nil {
-		return nil, err
-	}
-	return paginated(out, resp), nil
+	return fetchPage[models.EnvelopeActivity](ctx, req)
 }
 
 // Download uses client authentication to return a ZIP of each document's chosen
@@ -142,11 +116,7 @@ func (r *EnvelopeResource) Download(ctx context.Context, accountID, envelopeID, 
 // unchanged. Repeating the call is safe. An empty accountID uses the default.
 // PUT /accounts/{account_id}/envelopes/{envelope_id}/cancel.
 func (r *EnvelopeResource) Cancel(ctx context.Context, accountID, envelopeID string) ([]models.EnvelopeCancellation, error) {
-	var out []models.EnvelopeCancellation
-	if _, err := r.http.NewRequest(http.MethodPut, r.path(accountID)+"/"+url.PathEscape(envelopeID)+"/cancel").Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return fetchList[models.EnvelopeCancellation](ctx, r.http.NewRequest(http.MethodPut, r.path(accountID)+"/"+url.PathEscape(envelopeID)+"/cancel"))
 }
 
 // ResendNotification uses client authentication to remind one signer about all
@@ -154,12 +124,8 @@ func (r *EnvelopeResource) Cancel(ctx context.Context, accountID, envelopeID str
 // message sent. An empty accountID uses the configured workspace.
 // PUT /accounts/{account_id}/envelopes/{envelope_id}/signers/{signer_id}/resend.
 func (r *EnvelopeResource) ResendNotification(ctx context.Context, accountID, envelopeID, signerID string) (*models.EnvelopeResendResult, error) {
-	var out models.EnvelopeResendResult
 	path := r.path(accountID) + "/" + url.PathEscape(envelopeID) + "/signers/" + url.PathEscape(signerID) + "/resend"
-	if _, err := r.http.NewRequest(http.MethodPut, path).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.EnvelopeResendResult](ctx, r.http.NewRequest(http.MethodPut, path))
 }
 
 // AddDocument uses client authentication to append a processed document for
@@ -168,11 +134,7 @@ func (r *EnvelopeResource) ResendNotification(ctx context.Context, accountID, en
 // the configured workspace.
 // POST /accounts/{account_id}/envelopes/{envelope_id}/documents.
 func (r *EnvelopeResource) AddDocument(ctx context.Context, accountID, envelopeID string, body *models.AddEnvelopeDocumentRequest) (*models.DocumentEnvelope, error) {
-	var out models.DocumentEnvelope
-	if _, err := r.http.NewRequest(http.MethodPost, r.path(accountID)+"/"+url.PathEscape(envelopeID)+"/documents").WithBody(body).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.DocumentEnvelope](ctx, r.http.NewRequest(http.MethodPost, r.path(accountID)+"/"+url.PathEscape(envelopeID)+"/documents").WithBody(body))
 }
 
 // RemoveDocument uses client authentication to cancel and detach one open
@@ -181,12 +143,8 @@ func (r *EnvelopeResource) AddDocument(ctx context.Context, accountID, envelopeI
 // accountID uses the configured workspace.
 // DELETE /accounts/{account_id}/envelopes/{envelope_id}/documents/{document_id}.
 func (r *EnvelopeResource) RemoveDocument(ctx context.Context, accountID, envelopeID, documentID string) (*models.DocumentEnvelope, error) {
-	var out models.DocumentEnvelope
 	path := r.path(accountID) + "/" + url.PathEscape(envelopeID) + "/documents/" + url.PathEscape(documentID)
-	if _, err := r.http.NewRequest(http.MethodDelete, path).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.DocumentEnvelope](ctx, r.http.NewRequest(http.MethodDelete, path))
 }
 
 // EstimateResendCost returns the reminder cost without sending or charging,
@@ -195,10 +153,6 @@ func (r *EnvelopeResource) RemoveDocument(ctx context.Context, accountID, envelo
 // Total and HasSufficientCredits. This does not validate reminder eligibility.
 // POST /accounts/{account_id}/envelopes/{envelope_id}/signers/{signer_id}/estimate-resend-cost.
 func (r *EnvelopeResource) EstimateResendCost(ctx context.Context, accountID, envelopeID, signerID string) (*models.CostEstimate, error) {
-	var out models.CostEstimate
 	path := r.path(accountID) + "/" + url.PathEscape(envelopeID) + "/signers/" + url.PathEscape(signerID) + "/estimate-resend-cost"
-	if _, err := r.http.NewRequest(http.MethodPost, path).Execute(ctx, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return fetch[models.CostEstimate](ctx, r.http.NewRequest(http.MethodPost, path))
 }

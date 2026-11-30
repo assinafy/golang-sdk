@@ -3,6 +3,7 @@ package assinafy
 import (
 	"context"
 	"errors"
+	"net/http"
 	"os"
 	"strings"
 	"testing"
@@ -28,6 +29,7 @@ func TestIntegrationAssignmentLifecycle(t *testing.T) {
 		Name: "go-sdk-assignment-" + time.Now().UTC().Format("20060102T150405.000000000Z"),
 	})
 	if err != nil {
+		skipIfPlanGated(t, err)
 		t.Fatalf("Accounts.Create for assignment flow: %v", err)
 	}
 	deleted := false
@@ -54,7 +56,7 @@ func TestIntegrationAssignmentLifecycle(t *testing.T) {
 	signerRefs := make([]models.SignerReference, 0, len(emails))
 	for i, email := range emails {
 		signer, err := c.Signers.Create(ctx, account.ID, &models.CreateSignerRequest{
-			FullName: "Go SDK Sandbox Signer",
+			FullName: "Go SDK Integration Signer",
 			Email:    &email,
 		})
 		if err != nil {
@@ -67,13 +69,14 @@ func TestIntegrationAssignmentLifecycle(t *testing.T) {
 		})
 	}
 
-	message := "Assinafy Go SDK sandbox test — no action is required."
+	message := "Assinafy Go SDK integration test — no action is required."
 	assignment, err := c.Assignments.Create(ctx, doc.ID, &models.CreateAssignmentRequest{
 		Method:  models.MethodVirtual,
 		Signers: signerRefs,
 		Message: &message,
 	})
 	if err != nil {
+		skipIfPlanGated(t, err)
 		t.Fatalf("Assignments.Create: %v", err)
 	}
 	if assignment.ID == "" {
@@ -177,6 +180,114 @@ func TestIntegrationAssignmentLifecycle(t *testing.T) {
 	deleted = true
 }
 
+// TestIntegrationDocumentParticipants exercises watchers, scheduled sends,
+// signer capacities, notification history and document cancellation in the
+// configured workspace. SendNow sends a real invitation; when the free plan's
+// daily signer e-mail limit refuses it, the send stays pending and is cancelled.
+func TestIntegrationDocumentParticipants(t *testing.T) {
+	if os.Getenv("ASSINAFY_RUN_ASSIGNMENT_TESTS") != "1" {
+		t.Skip("set ASSINAFY_RUN_ASSIGNMENT_TESTS=1 to run the scheduling flow (sends emails)")
+	}
+	email := strings.TrimSpace(os.Getenv("ASSINAFY_TEST_EMAIL_PRIMARY"))
+	if email == "" {
+		t.Fatal("ASSINAFY_TEST_EMAIL_PRIMARY is required for scheduled invitations")
+	}
+	c, accountID := integrationClient(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+
+	signer := integrationEmailSigner(ctx, t, c, email)
+	doc := uploadReadyDoc(ctx, t, c, "", true)
+	if _, err := c.Documents.Cancel(ctx, doc.ID); !sdkerrors.IsStatusCode(err, http.StatusBadRequest) {
+		t.Errorf("Documents.Cancel before any invitation: %v, want 400", err)
+	}
+
+	watchers, err := c.Documents.SetWatchers(ctx, doc.ID, &models.SetDocumentWatchersRequest{WatcherIDs: []string{signer.ID}})
+	if err != nil {
+		t.Fatalf("Documents.SetWatchers: %v", err)
+	}
+	if len(watchers) != 1 || watchers[0].ID != signer.ID {
+		t.Errorf("Documents.SetWatchers returned %d watchers", len(watchers))
+	}
+	if listed, err := c.Documents.ListWatchers(ctx, doc.ID); err != nil || len(listed) != 1 {
+		t.Fatalf("Documents.ListWatchers: %d watchers, %v", len(listed), err)
+	}
+	if none, err := c.Documents.SetWatchers(ctx, doc.ID, &models.SetDocumentWatchersRequest{WatcherIDs: []string{}}); err != nil || len(none) != 0 {
+		t.Fatalf("Documents.SetWatchers with an empty list: %d watchers, %v", len(none), err)
+	}
+
+	message := "Assinafy Go SDK integration test. No signature is required."
+	schedule := func() *models.ScheduledSend {
+		t.Helper()
+		send, err := c.ScheduledSends.CreateAssignment(ctx, doc.ID, &models.ScheduleAssignmentRequest{
+			CreateAssignmentRequest: models.CreateAssignmentRequest{
+				Method:  models.MethodVirtual,
+				Signers: []models.SignerReference{{ID: signer.ID, VerificationMethod: models.VerificationMethodEmail, NotificationMethods: []string{models.NotificationMethodEmail}}},
+				Message: &message,
+			},
+			SendAt: time.Now().Add(2 * time.Hour).Unix(),
+		})
+		if err != nil {
+			t.Fatalf("ScheduledSends.CreateAssignment: %v", err)
+		}
+		if send.ID == "" || send.Status != "pending" || send.Type != "assignment" || len(send.DocumentIDs) != 1 {
+			t.Fatalf("scheduled send = %+v, want one pending assignment", send)
+		}
+		return send
+	}
+	pending := schedule()
+	page, err := c.ScheduledSends.List(ctx, "", &models.ScheduledSendListParams{DocumentID: doc.ID, PerPage: 5})
+	if err != nil {
+		t.Fatalf("ScheduledSends.List: %v", err)
+	}
+	if len(page.Data) != 1 || page.Data[0].ID != pending.ID || page.Pagination.TotalCount != 1 {
+		t.Errorf("ScheduledSends.List filtered by document returned %d sends", len(page.Data))
+	}
+	if stopped, err := c.ScheduledSends.Cancel(ctx, accountID, pending.ID); err != nil || stopped.Status != "cancelled" {
+		t.Fatalf("ScheduledSends.Cancel: %v", err)
+	}
+	if _, err := c.ScheduledSends.Cancel(ctx, "", pending.ID); !sdkerrors.IsStatusCode(err, http.StatusConflict) {
+		t.Errorf("repeated ScheduledSends.Cancel: %v, want 409", err)
+	}
+
+	next := schedule()
+	sent, err := c.ScheduledSends.SendNow(ctx, "", next.ID)
+	var apiErr *sdkerrors.APIError
+	if errors.As(err, &apiErr) && apiErr.Code == "FreePlanEmailLimit" {
+		if apiErr.StatusCode != http.StatusTooManyRequests || apiErr.RateLimit().RetryAfter <= 0 {
+			t.Errorf("FreePlanEmailLimit refusal = status %d, Retry-After %v", apiErr.StatusCode, apiErr.RateLimit().RetryAfter)
+		}
+		if stopped, err := c.ScheduledSends.Cancel(ctx, "", next.ID); err != nil || stopped.Status != "cancelled" {
+			t.Fatalf("ScheduledSends.Cancel after a refused SendNow: %v", err)
+		}
+		t.Skipf("free plan daily signer e-mail limit refused SendNow; the send stayed pending and was cancelled: %v", err)
+	}
+	if err != nil {
+		t.Fatalf("ScheduledSends.SendNow: %v", err)
+	}
+	if sent.Status != "sent" || sent.AssignmentID == nil {
+		t.Fatalf("ScheduledSends.SendNow = status %q, assignment %v; want sent with an assignment", sent.Status, sent.AssignmentID)
+	}
+
+	capacities, err := c.Assignments.SignerCapacities(ctx, doc.ID)
+	if err != nil || len(capacities) != 1 {
+		t.Fatalf("Assignments.SignerCapacities: %d signers, %v", len(capacities), err)
+	}
+	if _, err := c.Assignments.NotificationHistory(ctx, doc.ID); err != nil {
+		t.Fatalf("Assignments.NotificationHistory: %v", err)
+	}
+	cancelled, err := c.Documents.Cancel(ctx, doc.ID)
+	if err != nil {
+		t.Fatalf("Documents.Cancel: %v", err)
+	}
+	if cancelled.ID != doc.ID || cancelled.Status != models.StatusRejectedByUser {
+		t.Errorf("Documents.Cancel status = %q, want %q", cancelled.Status, models.StatusRejectedByUser)
+	}
+	if _, err := c.Documents.Cancel(ctx, doc.ID); !sdkerrors.IsStatusCode(err, http.StatusBadRequest) && !sdkerrors.IsStatusCode(err, http.StatusConflict) {
+		t.Errorf("repeated Documents.Cancel: %v, want a 400 or 409 refusal", err)
+	}
+}
+
 // TestIntegrationAssignmentsList exercises the account-wide assignments list.
 func TestIntegrationAssignmentsList(t *testing.T) {
 	c, _ := integrationClient(t)
@@ -212,7 +323,7 @@ func TestIntegrationSignerLifecycle(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	email := "go-sdk-test-" + time.Now().UTC().Format("20060102T150405Z") + "@example.test"
+	email := integrationAddress(t, "go-sdk-signer")
 	signer, err := c.Signers.Create(ctx, "", &models.CreateSignerRequest{
 		FullName: "Go SDK Test",
 		Email:    &email,
