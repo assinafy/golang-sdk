@@ -177,7 +177,7 @@ func (r *SignerDocumentResource) DeclineMultiple(ctx context.Context, signerAcce
 //
 // GET /signers/{signer_id}/documents/{document_id}/download/{artifact}.
 func (r *SignerDocumentResource) Download(ctx context.Context, signerID, documentID, artifact, signerAccessCode string) ([]byte, error) {
-	return r.http.DownloadAsSigner(ctx, signerArtifactPath(signerID, documentID, artifact), signerAccessCode)
+	return r.http.DownloadAsSigner(ctx, signerArtifactPath(signerID, documentID, artifact), nil, signerAccessCode)
 }
 
 // DownloadPublic sends the request without any credential. The API answers it

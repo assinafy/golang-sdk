@@ -204,7 +204,7 @@ type SetDocumentContractRequest struct {
 	// RelationType is required on the first link. Applied amendments are read-only.
 	RelationType *ContractRelationType `json:"relation_type,omitempty"`
 	// UpdatedAt is the root or link timestamp read from Get. A stale value returns
-	// 409 ContractChanged; omit for a first write. The API compares to the second.
+	// 409 ContractChanged; omit for a first write. The API checks whole seconds.
 	UpdatedAt *Timestamp `json:"updated_at,omitempty"`
 }
 

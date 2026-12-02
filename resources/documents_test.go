@@ -69,6 +69,65 @@ func TestDocumentsRename(t *testing.T) {
 	}
 }
 
+func TestDocumentSignerReadsUseOnlySignerAccessCode(t *testing.T) {
+	requests := 0
+	httpClient, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		assertNoClientAuth(t, r)
+		if r.Method != http.MethodGet || r.URL.Query().Get("signer-access-code") != "code-1" {
+			t.Errorf("request = %s %s", r.Method, r.URL)
+		}
+		switch r.URL.EscapedPath() {
+		case "/documents/doc%2F1":
+			if r.URL.Query().Get("expand") != "envelope" {
+				t.Errorf("query = %v", r.URL.Query())
+			}
+			writeJSONResponse(w, `{"status":200,"data":{"id":"doc/1","name":"agreement.pdf","status":"pending_signature"}}`)
+		case "/documents/doc%2F1/download/original":
+			_, _ = io.WriteString(w, "pdf")
+		case "/documents/doc%2F1/thumbnail":
+			if r.URL.Query().Get("artifact") != "certificated" {
+				t.Errorf("query = %v", r.URL.Query())
+			}
+			_, _ = io.WriteString(w, "thumbnail")
+		case "/documents/doc%2F1/pages/page%2F1/download":
+			if r.URL.Query().Get("artifact") != "original" {
+				t.Errorf("query = %v", r.URL.Query())
+			}
+			_, _ = io.WriteString(w, "page")
+		default:
+			t.Errorf("path = %q", r.URL.EscapedPath())
+			http.NotFound(w, r)
+		}
+	})
+
+	documents := NewDocumentResource(httpClient, "acc")
+	doc, err := documents.GetAsSigner(context.Background(), "doc/1", "code-1", &models.DocumentGetParams{Expand: "envelope"})
+	if err != nil || doc.ID != "doc/1" {
+		t.Fatalf("GetAsSigner = %+v, %v", doc, err)
+	}
+	for name, call := range map[string]func() ([]byte, error){
+		"artifact": func() ([]byte, error) {
+			return documents.DownloadAsSigner(context.Background(), "doc/1", "original", "code-1")
+		},
+		"thumbnail": func() ([]byte, error) {
+			return documents.ThumbnailAsSigner(context.Background(), "doc/1", "certificated", "code-1")
+		},
+		"page": func() ([]byte, error) {
+			return documents.DownloadPageAsSigner(context.Background(), "doc/1", "page/1", "original", "code-1")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got, err := call(); err != nil || len(got) == 0 {
+				t.Fatalf("result = %q, %v", got, err)
+			}
+		})
+	}
+	if requests != 4 {
+		t.Errorf("requests = %d, want 4", requests)
+	}
+}
+
 func TestDocumentsCancel(t *testing.T) {
 	httpClient, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPut || r.URL.Path != "/documents/d1/cancel" || r.URL.RawQuery != "" {

@@ -67,7 +67,7 @@ func randomURLSafe(n int) (string, error) {
 	return base64.RawURLEncoding.EncodeToString(buf), nil
 }
 
-// constantTimeEqual compares two values without leaking their contents through
+// constantTimeEqual checks two values without leaking their contents through
 // timing. Lengths are checked first because ConstantTimeCompare returns 0 for
 // mismatched lengths regardless of content.
 func constantTimeEqual(got, want string) bool {

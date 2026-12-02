@@ -71,7 +71,7 @@ type SignerIdentityReview struct {
 	Expected *IdentityReviewExpected `json:"expected"`
 	// Document is the nullable identity read from the government document.
 	Document *IdentityReviewDocument `json:"document"`
-	// Matches contains nullable comparisons of the registered and captured identity.
+	// Matches contains nullable match results for the registered and captured identity.
 	Matches *IdentityReviewMatches `json:"matches"`
 	// Checks lists the provider's checks and their results.
 	Checks []IdentityReviewCheck `json:"checks"`
@@ -117,7 +117,7 @@ type IdentityReviewDocument struct {
 	CPF *string `json:"cpf"`
 }
 
-// IdentityReviewMatches compares the registered and captured identity.
+// IdentityReviewMatches records whether the registered and captured identity match.
 type IdentityReviewMatches struct {
 	// CPF reports whether the identifiers match, or is nil when unavailable.
 	CPF *bool `json:"cpf"`

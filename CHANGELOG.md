@@ -5,6 +5,19 @@ All notable changes to the Assinafy Go SDK are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.0] - 2026-12-02
+
+### Added
+
+- `Documents.GetAsSigner`, `DownloadAsSigner`, `ThumbnailAsSigner` and
+  `DownloadPageAsSigner` expose document details and renderings authenticated by a
+  signer access code.
+
+### Security
+
+- Signer-facing document reads omit workspace credentials and reject empty signer
+  access codes before sending a request.
+
 ## [2.5.0] - 2026-11-30
 
 ### Added

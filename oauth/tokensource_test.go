@@ -178,8 +178,8 @@ func TestTokenSourceStopsAfterARefreshWithAnUnknownOutcome(t *testing.T) {
 			if got := requests.Load(); got != 1 {
 				t.Fatalf("requests = %d, want 1", got)
 			}
-			// Current names the token that must not be sent again, to compare with
-			// the one in storage.
+			// Current names the token that must not be sent again, so callers can
+			// identify a token saved since the failed refresh.
 			if got := source.Current().RefreshToken; got != "rt-1" {
 				t.Fatalf("current refresh token = %q", got)
 			}

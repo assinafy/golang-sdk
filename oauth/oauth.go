@@ -129,7 +129,7 @@ const ChallengeMethod = "S256"
 const TokenTypeAccessToken = "urn:ietf:params:oauth:token-type:access_token" // #nosec G101 -- Public RFC 8693 token-type identifier.
 
 // RFC 6749 and RFC 8707 error codes returned by the authorization server.
-// Compare them against Error.Code.
+// Use Error.Code to identify them.
 const (
 	// ErrCodeAccessDenied means the user declined the approval screen.
 	ErrCodeAccessDenied = "access_denied"

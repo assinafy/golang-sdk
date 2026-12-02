@@ -149,6 +149,7 @@ func TestSignerAccessCodeMethodsRejectEmptyCode(t *testing.T) {
 	ctx := context.Background()
 	signers := NewSignerResource(httpClient, "acc")
 	documents := NewSignerDocumentResource(httpClient)
+	workspaceDocuments := NewDocumentResource(httpClient, "acc")
 	assignments := NewAssignmentResource(httpClient)
 	fields := NewFieldResource(httpClient, "acc")
 	png := []byte("\x89PNG\r\n\x1a\n")
@@ -187,9 +188,22 @@ func TestSignerAccessCodeMethodsRejectEmptyCode(t *testing.T) {
 			_, err := documents.SearchAllWithParams(ctx, "s", c, &models.ListParams{EnvelopeID: "e"})
 			return err
 		},
-		"SignerDocuments.SignMultiple":        func(c string) error { return documents.SignMultiple(ctx, c, []string{"d"}) },
-		"SignerDocuments.DeclineMultiple":     func(c string) error { return documents.DeclineMultiple(ctx, c, []string{"d"}, "no") },
-		"SignerDocuments.Download":            func(c string) error { _, err := documents.Download(ctx, "s", "d", "original", c); return err },
+		"SignerDocuments.SignMultiple":    func(c string) error { return documents.SignMultiple(ctx, c, []string{"d"}) },
+		"SignerDocuments.DeclineMultiple": func(c string) error { return documents.DeclineMultiple(ctx, c, []string{"d"}, "no") },
+		"SignerDocuments.Download":        func(c string) error { _, err := documents.Download(ctx, "s", "d", "original", c); return err },
+		"Documents.GetAsSigner":           func(c string) error { _, err := workspaceDocuments.GetAsSigner(ctx, "d", c, nil); return err },
+		"Documents.DownloadAsSigner": func(c string) error {
+			_, err := workspaceDocuments.DownloadAsSigner(ctx, "d", "original", c)
+			return err
+		},
+		"Documents.ThumbnailAsSigner": func(c string) error {
+			_, err := workspaceDocuments.ThumbnailAsSigner(ctx, "d", "original", c)
+			return err
+		},
+		"Documents.DownloadPageAsSigner": func(c string) error {
+			_, err := workspaceDocuments.DownloadPageAsSigner(ctx, "d", "p", "original", c)
+			return err
+		},
 		"Assignments.SignAndGet":              func(c string) error { _, err := assignments.SignAndGet(ctx, "d", "a", c, nil); return err },
 		"Assignments.Sign":                    func(c string) error { return assignments.Sign(ctx, "d", "a", c, nil) },
 		"Assignments.Decline":                 func(c string) error { return assignments.Decline(ctx, "d", "a", c, "no") },

@@ -137,7 +137,9 @@ usa `GetSigningInfo`, `GetSelf`, `VerifyOTP`, `ConfirmData`,
 `signer-access-code`. Biometria usa `GetIdentityVerification` e
 `StartIdentityVerification`. Certificados usam `StartCertificateSignature` e
 `CompleteCertificateSignature`; os dois payloads ainda não fazem parte da descrição
-OpenAPI publicada. O SDK nunca mistura o código do signatário com credenciais da conta.
+OpenAPI publicada. `Documents.GetAsSigner`, `DownloadAsSigner`, `ThumbnailAsSigner` e
+`DownloadPageAsSigner` dão acesso às representações permitidas ao signatário. O SDK
+nunca mistura o código do signatário com credenciais da conta.
 
 ## Envelopes e assinatura incorporada
 

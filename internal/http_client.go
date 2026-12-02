@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"mime/multipart"
 	"net"
 	"net/http"
@@ -382,14 +383,19 @@ func (c *HTTPClient) DownloadUnauthenticatedNoRedirect(ctx context.Context, path
 	return body, err
 }
 
-// DownloadAsSigner downloads raw bytes authenticated only by a signer access
-// code, never by the client's API key or bearer token. An empty code is
-// rejected with errors.ErrInvalidInput before any request is sent.
-func (c *HTTPClient) DownloadAsSigner(ctx context.Context, path, signerAccessCode string) ([]byte, error) {
+// DownloadAsSigner downloads raw bytes with optional query values, authenticated
+// only by a signer access code, never by the client's API key or bearer token. An
+// empty code is rejected with errors.ErrInvalidInput before any request is sent.
+func (c *HTTPClient) DownloadAsSigner(ctx context.Context, path string, query map[string]string, signerAccessCode string) ([]byte, error) {
 	if err := ValidateSignerAccessCode(signerAccessCode); err != nil {
 		return nil, err
 	}
-	return c.download(ctx, path, map[string]string{signerAccessCodeParam: signerAccessCode}, true)
+	query = maps.Clone(query)
+	if query == nil {
+		query = make(map[string]string, 1)
+	}
+	query[signerAccessCodeParam] = signerAccessCode
+	return c.download(ctx, path, query, true)
 }
 
 func (c *HTTPClient) download(ctx context.Context, path string, query map[string]string, noAuth bool) ([]byte, error) {

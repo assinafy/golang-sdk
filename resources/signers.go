@@ -103,7 +103,7 @@ func (r *SignerResource) GetTheme(ctx context.Context, signerAccessCode string) 
 // logo returns a 404 APIError; no workspace credential is sent.
 // GET /sign/logo.
 func (r *SignerResource) DownloadLogo(ctx context.Context, signerAccessCode string) ([]byte, error) {
-	return r.http.DownloadAsSigner(ctx, "/sign/logo", signerAccessCode)
+	return r.http.DownloadAsSigner(ctx, "/sign/logo", nil, signerAccessCode)
 }
 
 // GetIdentityVerification authenticates only with signerAccessCode and returns
@@ -319,5 +319,5 @@ func (r *SignerResource) CompleteCertificateSignature(ctx context.Context, signe
 // the requested signature type. A missing saved image produces an API error.
 // GET /signature/{type}.
 func (r *SignerResource) DownloadSignature(ctx context.Context, signerAccessCode, signatureType string) ([]byte, error) {
-	return r.http.DownloadAsSigner(ctx, "/signature/"+url.PathEscape(signatureType), signerAccessCode)
+	return r.http.DownloadAsSigner(ctx, "/signature/"+url.PathEscape(signatureType), nil, signerAccessCode)
 }

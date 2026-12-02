@@ -281,14 +281,18 @@ func TestSignerAccessCodeRequestsNeverCarryWorkspaceCredentials(t *testing.T) {
 			if _, err := client.NewRequest(http.MethodGet, "/signers/self").WithSignerAccessCode("code-1").Execute(ctx, nil); err != nil {
 				t.Fatalf("Execute: %v", err)
 			}
-			if got, err := client.DownloadAsSigner(ctx, "/signature/signature", "code-1"); err != nil || string(got) != "png" {
+			query := map[string]string{"artifact": "original", "signer-access-code": "wrong"}
+			if got, err := client.DownloadAsSigner(ctx, "/signature/signature", query, "code-1"); err != nil || string(got) != "png" {
 				t.Fatalf("DownloadAsSigner = %q, %v", got, err)
+			}
+			if query["signer-access-code"] != "wrong" {
+				t.Errorf("DownloadAsSigner mutated query: %v", query)
 			}
 			for _, code := range []string{"", "  "} {
 				if _, err := client.NewRequest(http.MethodGet, "/signers/self").WithSignerAccessCode(code).Execute(ctx, nil); !errors.Is(err, sdkerrors.ErrInvalidInput) {
 					t.Errorf("Execute(%q) error = %v", code, err)
 				}
-				if _, err := client.DownloadAsSigner(ctx, "/signature/signature", code); !errors.Is(err, sdkerrors.ErrInvalidInput) {
+				if _, err := client.DownloadAsSigner(ctx, "/signature/signature", nil, code); !errors.Is(err, sdkerrors.ErrInvalidInput) {
 					t.Errorf("DownloadAsSigner(%q) error = %v", code, err)
 				}
 			}
@@ -345,7 +349,7 @@ func TestHTTPClientRedactsSignerCodeFromNetworkErrors(t *testing.T) {
 			return err
 		}},
 		{"download", func(ctx context.Context) error {
-			_, err := client.DownloadAsSigner(ctx, "/signature/signature", secret)
+			_, err := client.DownloadAsSigner(ctx, "/signature/signature", nil, secret)
 			return err
 		}},
 	} {

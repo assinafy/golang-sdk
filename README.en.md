@@ -137,7 +137,9 @@ and embedded signers may have null URLs (empty SDK strings). A signer experience
 `signer-access-code`. Biometrics use `GetIdentityVerification` and
 `StartIdentityVerification`. Certificates use `StartCertificateSignature` and
 `CompleteCertificateSignature`; their payloads are not in the published OpenAPI
-description. The SDK never mixes signer codes with workspace credentials.
+description. `Documents.GetAsSigner`, `DownloadAsSigner`, `ThumbnailAsSigner`, and
+`DownloadPageAsSigner` expose the renderings available to the signer. The SDK never
+mixes signer codes with workspace credentials.
 
 ## Envelopes and embedded signing
 

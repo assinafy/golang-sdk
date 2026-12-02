@@ -115,9 +115,9 @@ func NewTokenSourceContext(config *Config, token *Token, save func(context.Conte
 // ErrRefreshIndeterminate: the server may have rotated the refresh token this
 // source sent, which Current still returns. After that error, or after
 // ErrCodeInvalidGrant, the source sends nothing more and every call returns the
-// same error. Compare Current().RefreshToken with the one in your storage: build
-// a new TokenSource only when storage holds a different one, saved since, and
-// otherwise ask the user to connect again rather than send that token again. A
+// same error. Read Current().RefreshToken and the token in your storage. Build a
+// new TokenSource only when storage holds a token saved since, and otherwise ask
+// the user to connect again rather than send that token again. A
 // panic during the token request, in a custom transport for instance, counts as
 // an unknown outcome. A refresh that failed before anything was sent, such as a
 // DNS, connection or TLS handshake failure, is tried again on the next call.

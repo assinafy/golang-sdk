@@ -119,6 +119,17 @@ func (r *DocumentResource) GetWithParams(ctx context.Context, documentID string,
 	return fetch[models.Document](ctx, req)
 }
 
+// GetAsSigner returns a signer-facing document using only signerAccessCode,
+// with optional envelope expansions. It never sends workspace credentials.
+// GET /documents/{document_id}.
+func (r *DocumentResource) GetAsSigner(ctx context.Context, documentID, signerAccessCode string, params *models.DocumentGetParams) (*models.Document, error) {
+	req := r.http.NewRequest(http.MethodGet, "/documents/"+url.PathEscape(documentID)).WithSignerAccessCode(signerAccessCode)
+	if params != nil {
+		req.WithQuery("expand", params.Expand)
+	}
+	return fetch[models.Document](ctx, req)
+}
+
 // Cancel uses client authentication to cancel a pending_signature or
 // pending_identity_review document and returns it as rejected_by_user. Signers
 // and owner are notified; the document, files and history are kept. Another
@@ -187,6 +198,13 @@ func (r *DocumentResource) Download(ctx context.Context, documentID, artifact st
 	return r.http.Download(ctx, "/documents/"+url.PathEscape(documentID)+"/download/"+url.PathEscape(artifact), nil)
 }
 
+// DownloadAsSigner returns a document artifact using only signerAccessCode. It
+// never sends workspace credentials.
+// GET /documents/{document_id}/download/{artifact}.
+func (r *DocumentResource) DownloadAsSigner(ctx context.Context, documentID, artifact, signerAccessCode string) ([]byte, error) {
+	return r.http.DownloadAsSigner(ctx, "/documents/"+url.PathEscape(documentID)+"/download/"+url.PathEscape(artifact), nil, signerAccessCode)
+}
+
 // Thumbnail returns the authenticated document thumbnail as raw image bytes. A
 // thumbnail that is not yet available produces an API error.
 // GET /documents/{document_id}/thumbnail.
@@ -201,6 +219,14 @@ func (r *DocumentResource) Thumbnail(ctx context.Context, documentID string) ([]
 // GET /documents/{document_id}/thumbnail.
 func (r *DocumentResource) ThumbnailWithArtifact(ctx context.Context, documentID, artifact string) ([]byte, error) {
 	return r.http.Download(ctx, "/documents/"+url.PathEscape(documentID)+"/thumbnail", map[string]string{"artifact": artifact})
+}
+
+// ThumbnailAsSigner returns a first-page thumbnail using only signerAccessCode.
+// Set artifact to certificated for the signed rendering. It never sends
+// workspace credentials.
+// GET /documents/{document_id}/thumbnail.
+func (r *DocumentResource) ThumbnailAsSigner(ctx context.Context, documentID, artifact, signerAccessCode string) ([]byte, error) {
+	return r.http.DownloadAsSigner(ctx, "/documents/"+url.PathEscape(documentID)+"/thumbnail", map[string]string{"artifact": artifact}, signerAccessCode)
 }
 
 // DownloadPage returns one authenticated rendered page as raw bytes. An unknown
@@ -219,6 +245,14 @@ func (r *DocumentResource) DownloadPage(ctx context.Context, documentID, pageID 
 // GET /documents/{document_id}/pages/{page_id}/download.
 func (r *DocumentResource) DownloadPageWithArtifact(ctx context.Context, documentID, pageID, artifact string) ([]byte, error) {
 	return r.http.Download(ctx, "/documents/"+url.PathEscape(documentID)+"/pages/"+url.PathEscape(pageID)+"/download", map[string]string{"artifact": artifact})
+}
+
+// DownloadPageAsSigner returns a rendered page using only signerAccessCode. Set
+// artifact to certificated for the signed rendering. It never sends workspace
+// credentials.
+// GET /documents/{document_id}/pages/{page_id}/download.
+func (r *DocumentResource) DownloadPageAsSigner(ctx context.Context, documentID, pageID, artifact, signerAccessCode string) ([]byte, error) {
+	return r.http.DownloadAsSigner(ctx, "/documents/"+url.PathEscape(documentID)+"/pages/"+url.PathEscape(pageID)+"/download", map[string]string{"artifact": artifact}, signerAccessCode)
 }
 
 // Verify validates signatureHash without requiring a client credential and
