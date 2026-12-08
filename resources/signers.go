@@ -152,6 +152,17 @@ func (r *SignerResource) AcceptTermsOnly(ctx context.Context, signerAccessCode s
 	return r.acceptTerms(ctx, signerAccessCode, nil)
 }
 
+// StopReminders authenticates with signerAccessCode and disables automatic
+// reminders for that signer. Manual reminders and deadline notices remain enabled.
+// Repeated calls succeed without changing the result.
+// PUT /signers/stop-reminders.
+func (r *SignerResource) StopReminders(ctx context.Context, signerAccessCode string) error {
+	_, err := r.http.NewRequest(http.MethodPut, "/signers/stop-reminders").
+		WithSignerAccessCode(signerAccessCode).
+		Execute(ctx, nil)
+	return err
+}
+
 func (r *SignerResource) acceptTerms(ctx context.Context, signerAccessCode string, out any) error {
 	_, err := r.http.NewRequest(http.MethodPut, "/signers/accept-terms").
 		WithSignerAccessCode(signerAccessCode).

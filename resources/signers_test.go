@@ -57,6 +57,24 @@ func TestSignerContractMethods(t *testing.T) {
 		}
 	})
 
+	t.Run("stop reminders", func(t *testing.T) {
+		httpClient, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPut || r.URL.Path != "/signers/stop-reminders" || r.URL.Query().Get("signer-access-code") != "code1" {
+				t.Errorf("request = %s %s?%s", r.Method, r.URL.Path, r.URL.RawQuery)
+			}
+			assertNoClientAuth(t, r)
+			body, _ := io.ReadAll(r.Body)
+			if len(strings.TrimSpace(string(body))) != 0 {
+				t.Errorf("expected empty body, got %q", body)
+			}
+			writeJSONResponse(w, `{"status":200,"data":[]}`)
+		})
+
+		if err := NewSignerResource(httpClient, "").StopReminders(context.Background(), "code1"); err != nil {
+			t.Fatal(err)
+		}
+	})
+
 	t.Run("upload png with reuse", func(t *testing.T) {
 		image := []byte("\x89PNG\r\n\x1a\n")
 		httpClient, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {

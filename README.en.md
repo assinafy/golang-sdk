@@ -5,7 +5,7 @@
 [![CI](https://github.com/assinafy/golang-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/assinafy/golang-sdk/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/assinafy/golang-sdk/v2.svg)](https://pkg.go.dev/github.com/assinafy/golang-sdk/v2)
 
-Zero-dependency Go client for the 143 integration operations of the [Assinafy API v1](https://api.assinafy.com.br/v1/docs),
+Zero-dependency Go client for the 144 integration operations of the [Assinafy API v1](https://api.assinafy.com.br/v1/docs),
 authenticated by API key or OAuth; login, passwords, 2FA and API keys stay in the app.
 It requires Go 1.26+ and TLS 1.2+. See [docs/API.md](docs/API.md) for every method,
 request field, response, authentication mode, and declared error.
@@ -141,6 +141,10 @@ description. `Documents.GetAsSigner`, `DownloadAsSigner`, `ThumbnailAsSigner`, a
 `DownloadPageAsSigner` expose the renderings available to the signer. The SDK never
 mixes signer codes with workspace credentials.
 
+Set `Reminder: models.ReminderDaily` or `models.ReminderWeekly` during creation for
+automatic email reminders. The signer can opt out with `Signers.StopReminders`;
+manual reminders and deadline notices remain enabled.
+
 ## Envelopes and embedded signing
 
 `client.Envelopes` groups up to 20 documents in one invitation, with cost estimates,
@@ -188,7 +192,7 @@ them with restrictive permissions.
 
 ## Reference and development
 
-- [docs/API.md](docs/API.md): 143 operations, full payloads, pagination, and binaries.
+- [docs/API.md](docs/API.md): 144 operations, full payloads, pagination, and binaries.
 - [Go Reference](https://pkg.go.dev/github.com/assinafy/golang-sdk/v2): every exported symbol.
 - [SECURITY.md](SECURITY.md): private vulnerability reporting.
 - Models, contracts, fields, templates, activities, and preferences are in the

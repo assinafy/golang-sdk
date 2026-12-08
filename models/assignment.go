@@ -18,6 +18,17 @@ const (
 	MethodCollect AssignmentMethod = "collect"
 )
 
+// ReminderFrequency selects the cadence for automatic email reminders.
+type ReminderFrequency string
+
+// Documented values for ReminderFrequency.
+const (
+	// ReminderDaily sends an automatic reminder each eligible weekday.
+	ReminderDaily ReminderFrequency = "daily"
+	// ReminderWeekly sends an automatic reminder after each eligible week.
+	ReminderWeekly ReminderFrequency = "weekly"
+)
+
 // Assignment models the response of POST /documents/{id}/assignments and the
 // embedded `assignment` field on document responses.
 type Assignment struct {
@@ -116,8 +127,12 @@ type CreateAssignmentRequest struct {
 	Expiration *string `json:"expiration,omitempty"`
 	// ExpiresAt is an optional ISO-8601 expiration date/time; nil omits it.
 	ExpiresAt *string `json:"expires_at,omitempty"`
-	// CopyReceivers is an optional list of signer UUIDs copied on completion.
+	// CopyReceiverIDs lists signer UUIDs that receive the certified copy.
+	CopyReceiverIDs []string `json:"copy_receiver_ids,omitempty"`
+	// CopyReceivers sends signer UUIDs under the copy_receivers request key.
 	CopyReceivers []string `json:"copy_receivers,omitempty"`
+	// Reminder enables automatic email reminders; empty disables them.
+	Reminder ReminderFrequency `json:"reminder,omitempty"`
 }
 
 // EstimateAssignmentCostRequest is the body for

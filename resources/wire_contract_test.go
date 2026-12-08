@@ -272,8 +272,10 @@ func TestAdditionalMethodWireContracts(t *testing.T) {
 	identityStatus := "Pending"
 	captureURL := "https://example.test/capture#t=bearer-link"
 	assignmentBody := models.CreateAssignmentRequest{
-		Method:  models.MethodVirtual,
-		Signers: []models.SignerReference{{ID: "signer-1"}},
+		Method:          models.MethodVirtual,
+		Signers:         []models.SignerReference{{ID: "signer-1"}},
+		CopyReceiverIDs: []string{"copy-1"},
+		Reminder:        models.ReminderDaily,
 	}
 	tests := []wireCase{
 		{
@@ -342,7 +344,10 @@ func TestAdditionalMethodWireContracts(t *testing.T) {
 		},
 		{
 			name: "assignment create", method: http.MethodPost, path: "/documents/doc%2F1/assignments", authenticated: true,
-			jsonBody: assignmentBody,
+			jsonBody: map[string]any{
+				"method": "virtual", "signers": []map[string]any{{"id": "signer-1"}},
+				"copy_receiver_ids": []string{"copy-1"}, "reminder": "daily",
+			},
 			response: `{"status":200,"data":{"id":"assignment-1","method":"virtual"}}`,
 			call: func(h *internal.HTTPClient) (any, error) {
 				return NewAssignmentResource(h).Create(ctx, "doc/1", &assignmentBody)

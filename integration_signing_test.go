@@ -71,9 +71,11 @@ func TestIntegrationAssignmentLifecycle(t *testing.T) {
 
 	message := "Assinafy Go SDK integration test — no action is required."
 	assignment, err := c.Assignments.Create(ctx, doc.ID, &models.CreateAssignmentRequest{
-		Method:  models.MethodVirtual,
-		Signers: signerRefs,
-		Message: &message,
+		Method:          models.MethodVirtual,
+		Signers:         signerRefs[:1],
+		CopyReceiverIDs: []string{signerRefs[1].ID},
+		Reminder:        models.ReminderDaily,
+		Message:         &message,
 	})
 	if err != nil {
 		skipIfPlanGated(t, err)

@@ -14,6 +14,8 @@ type CreateEnvelopeRequest struct {
 	// MaxTotalCredits limits creation spending; zero is a valid ceiling.
 	// Estimates ignore it. A higher cost returns 409 CreditCeilingExceeded.
 	MaxTotalCredits *float64 `json:"max_total_credits,omitempty"`
+	// Reminder enables automatic email reminders for every envelope signer.
+	Reminder ReminderFrequency `json:"reminder,omitempty"`
 	// IdempotencyKey is sent as the Idempotency-Key header on creation only.
 	// Reuse the key after an uncertain response to retrieve the same envelope
 	// without charging again. Keys are workspace-scoped and do not expire.

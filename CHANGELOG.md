@@ -5,6 +5,22 @@ All notable changes to the Assinafy Go SDK are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.0] - 2026-12-08
+
+### Added
+
+- Assignment and envelope creation accept daily or weekly automatic e-mail
+  reminders, including scheduled delivery requests.
+- `Signers.StopReminders` lets a signer disable automatic reminders while keeping
+  manual reminders and deadline notices enabled.
+- `CreateAssignmentRequest.CopyReceiverIDs` sends the published
+  `copy_receiver_ids` field.
+
+### Security
+
+- Reminder opt-out sends only the signer access code and rejects an empty code
+  before any request.
+
 ## [2.6.0] - 2026-12-02
 
 ### Added

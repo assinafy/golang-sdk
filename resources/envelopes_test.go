@@ -19,11 +19,11 @@ func TestEnvelopesWire(t *testing.T) {
 	ctx := context.Background()
 	zero := 0.0
 	create := &models.CreateEnvelopeRequest{
-		Name: "Contract", IdempotencyKey: "request-1", MaxTotalCredits: &zero,
+		Name: "Contract", IdempotencyKey: "request-1", MaxTotalCredits: &zero, Reminder: models.ReminderWeekly,
 		Signers:   []models.EnvelopeSigner{{ID: "signer", VerificationMethod: "Email", NotificationMethods: []string{"Email"}, Embedded: true}},
 		Documents: []models.EnvelopeDocumentRequest{{ID: "doc", Method: models.MethodVirtual, SignerIDs: []string{"signer"}, ExpiresAt: "2027-01-01T12:00:00Z", CopyReceiverIDs: []string{"copy"}}},
 	}
-	createJSON := `{"name":"Contract","max_total_credits":0,"signers":[{"id":"signer","verification_method":"Email","notification_methods":["Email"],"embedded":true}],"documents":[{"id":"doc","method":"virtual","signer_ids":["signer"],"expires_at":"2027-01-01T12:00:00Z","copy_receiver_ids":["copy"]}]}`
+	createJSON := `{"name":"Contract","max_total_credits":0,"reminder":"weekly","signers":[{"id":"signer","verification_method":"Email","notification_methods":["Email"],"embedded":true}],"documents":[{"id":"doc","method":"virtual","signer_ids":["signer"],"expires_at":"2027-01-01T12:00:00Z","copy_receiver_ids":["copy"]}]}`
 	for _, tc := range []struct {
 		name, method, suffix, body, data, key string
 		call                                  func(*EnvelopeResource) (any, error)

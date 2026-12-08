@@ -5,7 +5,7 @@
 [![CI](https://github.com/assinafy/golang-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/assinafy/golang-sdk/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/assinafy/golang-sdk/v2.svg)](https://pkg.go.dev/github.com/assinafy/golang-sdk/v2)
 
-Cliente Go, só com a biblioteca padrão, para as 143 operações de integração da [API Assinafy v1](https://api.assinafy.com.br/v1/docs),
+Cliente Go, só com a biblioteca padrão, para as 144 operações de integração da [API Assinafy v1](https://api.assinafy.com.br/v1/docs),
 autenticado por chave de API ou OAuth; login, senha, 2FA e chaves de API ficam no app.
 Requer Go 1.26+ e TLS 1.2+. Métodos, campos de requisição, respostas, autenticação e
 erros estão em [docs/API.md](docs/API.md).
@@ -141,6 +141,10 @@ OpenAPI publicada. `Documents.GetAsSigner`, `DownloadAsSigner`, `ThumbnailAsSign
 `DownloadPageAsSigner` dão acesso às representações permitidas ao signatário. O SDK
 nunca mistura o código do signatário com credenciais da conta.
 
+Use `Reminder: models.ReminderDaily` ou `models.ReminderWeekly` na criação para
+lembretes automáticos por e-mail. O signatário pode interrompê-los com
+`Signers.StopReminders`; lembretes manuais e avisos de prazo continuam ativos.
+
 ## Envelopes e assinatura incorporada
 
 `client.Envelopes` reúne até 20 documentos por convite, com custo estimado,
@@ -188,7 +192,7 @@ voltam como `[]byte` e devem ser gravados com permissões restritas.
 
 ## Referência e desenvolvimento
 
-- [docs/API.md](docs/API.md): 143 operações, payloads completos, paginação e binários.
+- [docs/API.md](docs/API.md): 144 operações, payloads completos, paginação e binários.
 - [Go Reference](https://pkg.go.dev/github.com/assinafy/golang-sdk/v2): todos os símbolos exportados.
 - [SECURITY.md](SECURITY.md): comunicação privada de vulnerabilidades.
 - Modelos, contratos, campos, templates, atividades e preferências estão na

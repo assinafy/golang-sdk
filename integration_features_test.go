@@ -114,7 +114,7 @@ func TestIntegrationEmbedLifecycle(t *testing.T) {
 	doc := uploadReadyDoc(ctx, t, c, "", true)
 	zero := 0.0
 	body := &models.CreateEnvelopeRequest{
-		Name: name, IdempotencyKey: name, MaxTotalCredits: &zero,
+		Name: name, IdempotencyKey: name, MaxTotalCredits: &zero, Reminder: models.ReminderDaily,
 		Signers:   []models.EnvelopeSigner{{ID: signer.ID, VerificationMethod: models.VerificationMethodEmail, NotificationMethods: []string{models.NotificationMethodEmail}, Embedded: true}},
 		Documents: []models.EnvelopeDocumentRequest{{ID: doc.ID, Method: models.MethodVirtual, SignerIDs: []string{signer.ID}}},
 	}
@@ -186,6 +186,9 @@ func TestIntegrationEmbedLifecycle(t *testing.T) {
 	}
 	if self, err := c.Signers.GetSelf(ctx, exchanged.SignerAccessCode); err != nil || self.ID != signer.ID {
 		t.Fatalf("signer self failed or omitted signer identity (%T)", err)
+	}
+	if err := c.Signers.StopReminders(ctx, exchanged.SignerAccessCode); err != nil {
+		t.Fatalf("Signers.StopReminders: %v", err)
 	}
 	if _, err := c.Envelopes.Cancel(ctx, "", envelope.ID); err != nil {
 		t.Fatalf("Envelopes.Cancel: %v", err)
