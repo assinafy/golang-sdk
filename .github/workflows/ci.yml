@@ -43,6 +43,7 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ matrix.go-version }}
+          check-latest: true
           cache-dependency-path: go.mod
 
       - name: Build
@@ -91,6 +92,7 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.x"
+          check-latest: true
           cache-dependency-path: go.mod
 
       - name: Check formatting
@@ -143,6 +145,7 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.x"
+          check-latest: true
           cache-dependency-path: go.mod
 
       - name: Prepare release notes
