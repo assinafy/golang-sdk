@@ -14,8 +14,8 @@ const (
 	// signing. It is the default and costs nothing.
 	VerificationMethodEmail = "Email"
 	// VerificationMethodWhatsApp sends that code over WhatsApp. It forces the
-	// WhatsApp notification channel, so the signer costs that channel's 0.45
-	// credits, and it needs a whatsapp_phone_number and a paid subscription.
+	// WhatsApp notification channel at the plan's rate and requires a
+	// whatsapp_phone_number and a paid subscription.
 	VerificationMethodWhatsApp = "Whatsapp"
 	// VerificationMethodDigitalCertificate has the signer sign with their own
 	// ICP-Brasil certificate (A1 in software, A3 on a token or smart card) through
@@ -46,7 +46,7 @@ const (
 	// an email address on the signer and costs nothing.
 	NotificationMethodEmail = "Email"
 	// NotificationMethodWhatsApp sends that invitation over WhatsApp. It needs a
-	// whatsapp_phone_number on the signer, costs 0.45 credits per signer, and is
+	// whatsapp_phone_number on the signer, costs the plan rate per signer, and is
 	// available only on paid subscriptions.
 	NotificationMethodWhatsApp = "Whatsapp"
 )

@@ -103,6 +103,10 @@ const (
 	ScopeTemplatesRead = "templates:read"
 	// ScopeTemplatesWrite creates, updates and deletes templates and their contents.
 	ScopeTemplatesWrite = "templates:write"
+	// ScopeTeamsRead lists workspace teams.
+	ScopeTeamsRead = "teams:read"
+	// ScopeTeamsWrite manages teams and membership for workspace owners.
+	ScopeTeamsWrite = "teams:write"
 	// ScopeAccountRead reads the workspace's profile, theme and logo.
 	ScopeAccountRead = "account:read"
 	// ScopeWebhooksWrite manages workspace webhook endpoints and delivery retries.

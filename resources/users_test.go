@@ -29,14 +29,14 @@ func TestUserGetSelf(t *testing.T) {
 
 func TestUserGetSelfAcceptsSessionShape(t *testing.T) {
 	httpClient, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		writeJSONResponse(w, `{"status":200,"data":{"user":{"id":"u1","name":"Ada","email":"ada@example.test"},"accounts":[]}}`)
+		writeJSONResponse(w, `{"status":200,"data":{"user":{"language":"en","id":"u1","name":"Ada","email":"ada@example.test"},"accounts":[]}}`)
 	})
 
 	user, err := NewUserResource(httpClient).GetSelf(context.Background())
 	if err != nil {
 		t.Fatalf("GetSelf: %v", err)
 	}
-	if user.ID != "u1" || user.Email != "ada@example.test" {
+	if user.ID != "u1" || user.Email != "ada@example.test" || user.Language == nil || *user.Language != "en" {
 		t.Errorf("user = %+v", user)
 	}
 }

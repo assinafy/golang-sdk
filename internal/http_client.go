@@ -169,10 +169,23 @@ func (c *HTTPClient) NewRequest(method, path string) *Request {
 	}
 }
 
+// SetAcceptLanguage selects the message language during client construction.
+func (c *HTTPClient) SetAcceptLanguage(language string) {
+	if language != "" {
+		c.headers.Set("Accept-Language", language)
+	}
+}
+
+// WithQueryValue sends a query parameter even when its value is empty.
+func (r *Request) WithQueryValue(key, value string) *Request {
+	r.query.Set(key, value)
+	return r
+}
+
 // WithQuery sets a single query parameter, dropping it if value is empty.
 func (r *Request) WithQuery(key, value string) *Request {
 	if value != "" {
-		r.query.Set(key, value)
+		return r.WithQueryValue(key, value)
 	}
 	return r
 }

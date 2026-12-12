@@ -161,3 +161,19 @@ func (r *AccountResource) Stats(ctx context.Context, accountID string, params *m
 	applyStatsParams(req, params)
 	return fetchList[models.DocumentStatsRow](ctx, req)
 }
+
+// GetIdentity returns the workspace's legal identity, with null fields before
+// the first save. Requires the owner's API key or user token. OAuth receives 403.
+// GET /accounts/{account_id}/customer.
+func (r *AccountResource) GetIdentity(ctx context.Context, accountID string) (*models.AccountIdentity, error) {
+	accountID = resolveAccountID(accountID, r.accountID)
+	return fetch[models.AccountIdentity](ctx, r.http.NewRequest(http.MethodGet, "/accounts/"+url.PathEscape(accountID)+"/customer"))
+}
+
+// UpdateIdentity creates or updates the legal identity and returns the saved
+// profile. Requires the owner's API key or user token. OAuth receives 403.
+// PUT /accounts/{account_id}/customer.
+func (r *AccountResource) UpdateIdentity(ctx context.Context, accountID string, body *models.UpdateAccountIdentityRequest) (*models.AccountIdentity, error) {
+	accountID = resolveAccountID(accountID, r.accountID)
+	return fetch[models.AccountIdentity](ctx, r.http.NewRequest(http.MethodPut, "/accounts/"+url.PathEscape(accountID)+"/customer").WithBody(body))
+}

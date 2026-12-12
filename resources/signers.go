@@ -332,3 +332,15 @@ func (r *SignerResource) CompleteCertificateSignature(ctx context.Context, signe
 func (r *SignerResource) DownloadSignature(ctx context.Context, signerAccessCode, signatureType string) ([]byte, error) {
 	return r.http.DownloadAsSigner(ctx, "/signature/"+url.PathEscape(signatureType), nil, signerAccessCode)
 }
+
+// SetLanguage saves and returns the signer's language (pt-BR or en) for the
+// signing page and future emails in this workspace. Only the signer access
+// code is sent. The signer may choose a language before verification.
+// PUT /signers/language.
+func (r *SignerResource) SetLanguage(ctx context.Context, signerAccessCode, language string) (string, error) {
+	var result struct {
+		Language string `json:"language"`
+	}
+	_, err := r.http.NewRequest(http.MethodPut, "/signers/language").WithSignerAccessCode(signerAccessCode).WithBody(map[string]string{"language": language}).Execute(ctx, &result)
+	return result.Language, err
+}

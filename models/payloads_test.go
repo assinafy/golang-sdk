@@ -9,16 +9,16 @@ import (
 func TestFullResponsePayloadRoundTrips(t *testing.T) {
 	t.Run("document", func(t *testing.T) {
 		const fixture = `{
-			"resource":"document","id":"doc_1","account_id":"account_1","template_id":"template_1","name":"Agreement.pdf","status":"certificated",
+			"resource":"document","id":"doc_1","account_id":"account_1","team_id":null,"template_id":"template_1","name":"Agreement.pdf","status":"certificated",
 			"artifacts":{"original":"https://example.test/documents/doc_1/original","certificated":"https://example.test/documents/doc_1/certificated","certificate-page":"https://example.test/documents/doc_1/certificate-page","pades":"https://example.test/documents/doc_1/pades","bundle":"https://example.test/documents/doc_1/bundle","thumbnail":"https://example.test/documents/doc_1/thumbnail"},
 			"is_closed":true,"signing_url":"https://example.test/sign/doc_1","verification_code":"verification-code","verification_url":"https://example.test/verify/verification-code","has_contract":false,"decline_reason":"duplicate",
-			"declined_by":{"resource":"signer","id":"signer_1","full_name":"Example Signer","email":"signer@example.test","has_accepted_terms":true},
+			"declined_by":{"resource":"signer","id":"signer_1","full_name":"Example Signer","email":"signer@example.test","language":null,"has_accepted_terms":true},
 			"tags":[{"resource":"tag","id":"tag_1","name":"Legal","color":"112233","created_at":"2026-01-01T10:00:00Z","updated_at":"2026-01-01T11:00:00Z"}],
 			"created_at":"2026-01-01T10:00:00Z","updated_at":"2026-01-01T11:00:00Z",
 			"assignment":{"resource":"assignment","id":"assignment_1","document_id":"doc_1","method":"virtual","status":"completed"},
 			"pages":[{"id":"page_1","number":1,"height":1754,"width":1240,"download_url":"https://example.test/pages/page_1"}],
 			"activities":[{"id":7,"event":"document.certificated","message":"Document certificated","payload":{"document_id":"doc_1"},"origin":{"ip":"192.0.2.1","user-agent":"Assinafy-Test/1.0"},"created_at":"2026-01-01T11:00:00Z"}],
-			"current_signer":{"resource":"signer","id":"signer_2","full_name":"Current Signer","email":"current@example.test","has_accepted_terms":false},
+			"current_signer":{"resource":"signer","id":"signer_2","full_name":"Current Signer","email":"current@example.test","language":null,"has_accepted_terms":false},
 			"download_url":"https://example.test/documents/doc_1/download","download_final_url":"https://example.test/documents/doc_1/final"
 		}`
 		document := assertPayloadRoundTrip[Document](t, fixture)
@@ -45,10 +45,10 @@ func TestFullResponsePayloadRoundTrips(t *testing.T) {
 	t.Run("assignment", func(t *testing.T) {
 		const fixture = `{
 			"resource":"assignment","id":"assignment_1","document_id":"doc_1","sender_email":"sender@example.test","method":"collect","status":"completed","expiration":"2026-02-01","expires_at":"2026-02-01T10:00:00Z","message":"Please sign",
-			"signers":[{"resource":"signer","id":"signer_1","full_name":"Example Signer","email":"signer@example.test","whatsapp_phone_number":"+15555550100","has_accepted_terms":true,"has_signature":true,"has_initial":true,"is_signature_reusable":true,"verification_method":"Email","notification_methods":["Email"],"completed":true,"step":1,"notified":true,"notification_history":[{"event":"signature_request","status":"sent","sent_at":"2026-01-01T10:01:00Z"}]}],
-			"copy_receivers":[{"id":"copy_1","full_name":"Copy Receiver","email":"copy@example.test","has_accepted_terms":false}],
-			"items":[{"id":"item_1","page":{"id":"page_1","number":1,"height":1754,"width":1240,"download_url":"https://example.test/pages/page_1"},"signer":{"id":"signer_1","full_name":"Example Signer","has_accepted_terms":true},"field":{"resource":"field","id":"field_1","name":"Signature","type":"signature","is_pre_defined":true,"is_active":true,"is_required":true,"is_standard":true,"is_read_only":false,"is_visible":true},"display_settings":{"left":10,"top":20,"width":200,"height":50,"fontSize":12},"value":"signed","completed":true}],
-			"summary":{"signer_count":1,"completed_count":1,"signers":[{"id":"signer_1","full_name":"Example Signer","has_accepted_terms":true,"completed":true}]},
+			"signers":[{"resource":"signer","id":"signer_1","full_name":"Example Signer","email":"signer@example.test","whatsapp_phone_number":"+15555550100","language":"en","has_accepted_terms":true,"has_signature":true,"has_initial":true,"is_signature_reusable":true,"verification_method":"Email","notification_methods":["Email"],"completed":true,"step":1,"notified":true,"notification_history":[{"event":"signature_request","status":"sent","sent_at":"2026-01-01T10:01:00Z"}]}],
+			"copy_receivers":[{"id":"copy_1","full_name":"Copy Receiver","email":"copy@example.test","language":null,"has_accepted_terms":false}],
+			"items":[{"id":"item_1","page":{"id":"page_1","number":1,"height":1754,"width":1240,"download_url":"https://example.test/pages/page_1"},"signer":{"id":"signer_1","full_name":"Example Signer","language":null,"has_accepted_terms":true},"field":{"resource":"field","id":"field_1","name":"Signature","type":"signature","is_pre_defined":true,"is_active":true,"is_required":true,"is_standard":true,"is_read_only":false,"is_visible":true},"display_settings":{"left":10,"top":20,"width":200,"height":50,"fontSize":12},"value":"signed","completed":true}],
+			"summary":{"signer_count":1,"completed_count":1,"signers":[{"id":"signer_1","full_name":"Example Signer","language":null,"has_accepted_terms":true,"completed":true}]},
 			"signing_urls":[{"embedded":false,"signer_id":"signer_1","url":"https://example.test/sign/signer_1"}],"completed_at":"2026-01-01T11:00:00Z","created_at":"2026-01-01T10:00:00Z","updated_at":"2026-01-01T11:00:00Z"
 		}`
 		assignment := assertPayloadRoundTrip[Assignment](t, fixture)
@@ -88,6 +88,15 @@ func TestFullResponsePayloadRoundTrips(t *testing.T) {
 			dispatch.Attempt == nil || *dispatch.Attempt != 2 || dispatch.Kind != "scheduled" || dispatch.WillRetry {
 			t.Fatalf("webhook dispatch fields were not decoded: %+v", dispatch)
 		}
+	})
+
+	t.Run("unset account identity", func(t *testing.T) {
+		assertPayloadRoundTrip[AccountIdentity](t, `{
+			"id":null,"taxpayer_id":null,"name":null,"phone_number":null,"email":null,
+			"municipal_inscription":null,"state_inscription":null,"company":null,
+			"address":{"line1":null,"line2":null,"house_number":null,"neighborhood":null,"city":null,"state":null,"postal_code":null},
+			"created_at":null,"updated_at":null
+		}`)
 	})
 
 	t.Run("account limits", func(t *testing.T) {

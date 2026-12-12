@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	sdkerrors "github.com/assinafy/golang-sdk/v2/errors"
+	"github.com/assinafy/golang-sdk/v2/internal"
 	"github.com/assinafy/golang-sdk/v2/models"
 )
 
@@ -34,11 +35,14 @@ func TestAccountUsagePreservesUnlimitedBalances(t *testing.T) {
 		if r.Method != http.MethodGet || r.URL.EscapedPath() != "/accounts/acc%2F1/usage" || r.URL.RawQuery != "" || r.Header.Get("X-Api-Key") != "key" {
 			t.Errorf("request = %s %s", r.Method, r.URL)
 		}
-		writeJSONResponse(w, `{"status":200,"data":{"plan":null,"documents_renewal_date":null,"balances":{"documents":{"balance":null,"limit":null,"spent":3},"credits":{"balance":0,"limit":25.5,"spent":25.5}}}}`)
+		writeJSONResponse(w, `{"status":200,"data":{"plan":null,"type":"custom_contract","features":[{"id":"embed","code":"Embed","name":"Embedded signing"}],"documents_renewal_date":null,"balances":{"documents":{"balance":null,"limit":null,"spent":3},"credits":{"balance":0,"limit":25.5,"spent":25.5}}}}`)
 	})
 	got, err := NewAccountResource(h, "acc/1").Usage(context.Background(), "")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if got.Type != "custom_contract" || !reflect.DeepEqual(got.Features, []models.Feature{{ID: "embed", Code: "Embed", Name: "Embedded signing"}}) {
+		t.Errorf("subscription %q features %v", got.Type, got.Features)
 	}
 	if got.Plan != nil || got.DocumentsRenewalDate != nil || got.Balances.Documents.Balance != nil || got.Balances.Documents.Limit != nil || got.Balances.Documents.Spent != 3 || got.Balances.Credits.Balance == nil || *got.Balances.Credits.Balance != 0 || got.Balances.Credits.Limit == nil || *got.Balances.Credits.Limit != 25.5 || got.Balances.Credits.Spent != 25.5 {
 		t.Fatalf("usage = %+v", got)
@@ -86,6 +90,8 @@ func TestAccountFeatureErrors(t *testing.T) {
 	for name, call := range map[string]func(string) error{
 		"expanded account": func(id string) error { _, err := r.GetWithParams(ctx, id, nil); return err },
 		"usage":            func(id string) error { _, err := r.Usage(ctx, id); return err },
+		"get identity":     func(id string) error { _, err := r.GetIdentity(ctx, id); return err },
+		"update identity":  func(id string) error { _, err := r.UpdateIdentity(ctx, id, nil); return err },
 		"get policy":       func(id string) error { _, err := r.GetNotificationPolicy(ctx, id); return err },
 		"update policy":    func(id string) error { _, err := r.UpdateNotificationPolicy(ctx, id, nil); return err },
 	} {
@@ -96,4 +102,19 @@ func TestAccountFeatureErrors(t *testing.T) {
 			t.Errorf("%s blank account: %v", name, err)
 		}
 	}
+}
+
+func TestAccountIdentity(t *testing.T) {
+	ctx := t.Context()
+	const path = "/accounts/a%2F1/customer"
+	runWireCases(t, []wireCase{
+		{name: "empty profile", method: http.MethodGet, path: path, authenticated: true, response: `{"status":200,"data":{"id":null,"name":null,"address":{"line1":null},"created_at":null}}`, want: &models.AccountIdentity{},
+			call: func(h *internal.HTTPClient) (any, error) { return NewAccountResource(h, "a/1").GetIdentity(ctx, "") }},
+		{name: "partial address", method: http.MethodPut, path: path, authenticated: true, jsonBody: map[string]any{"address": map[string]string{"line2": ""}},
+			response: `{"status":200,"data":{"id":"profile","address":{"line1":"Street","line2":""},"created_at":"2026-01-01"}}`,
+			want:     &models.AccountIdentity{ID: new("profile"), Address: models.AccountIdentityAddress{Line1: new("Street"), Line2: new("")}, CreatedAt: new(models.Timestamp("2026-01-01"))},
+			call: func(h *internal.HTTPClient) (any, error) {
+				return NewAccountResource(h, "default").UpdateIdentity(ctx, "a/1", &models.UpdateAccountIdentityRequest{Address: &models.UpdateAccountIdentityAddress{Line2: new("")}})
+			}},
+	})
 }

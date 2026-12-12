@@ -5,6 +5,29 @@ All notable changes to the Assinafy Go SDK are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.0] - 2026-12-12
+
+### Added
+
+- `Teams` manages workspace teams, membership and visibility for existing
+  credentials. OAuth applications can request `teams:read` and `teams:write`.
+- Documents and envelopes expose their team and support `SetTeam`. Template
+  creation accepts `TeamID`.
+- `Accounts.GetIdentity` and `UpdateIdentity` read and save the workspace's
+  legal identity. `Accounts.Usage` includes subscription type and features.
+- `Documents.DeleteIfUnassigned` preserves documents with an assignment.
+- `ClientOptions.AcceptLanguage` selects the API message language. Users and
+  signers expose their language preference.
+
+### Fixed
+
+- Certificate assignments accept the default virtual method when omitted.
+
+### Security
+
+- `Signers.SetLanguage` saves the signing page and email language using only
+  the signer access code. Blank codes are rejected before sending a request.
+
 ## [2.7.0] - 2026-12-08
 
 ### Added

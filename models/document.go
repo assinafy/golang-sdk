@@ -46,6 +46,8 @@ const (
 
 // Document is the canonical document object returned by document endpoints.
 type Document struct {
+	// TeamID identifies the filing team. Nil means no team or an omitted field.
+	TeamID *string `json:"team_id"`
 	// Resource is the API resource discriminator when present.
 	Resource string `json:"resource,omitempty"`
 	// ID is the document identifier.
@@ -167,6 +169,8 @@ type RenameDocumentRequest struct {
 // CreateDocumentFromTemplateOptions is the body for
 // POST /accounts/{id}/templates/{tid}/documents.
 type CreateDocumentFromTemplateOptions struct {
+	// TeamID files the generated document under this team when supplied.
+	TeamID string `json:"team_id,omitempty"`
 	// IdempotencyKey is sent as a header. Reuse it after an uncertain outcome to
 	// retrieve the same document; keys are scoped to the template and do not expire.
 	IdempotencyKey string `json:"-"`

@@ -168,6 +168,7 @@ func TestSignerAccessCodeMethodsRejectEmptyCode(t *testing.T) {
 		},
 		"Signers.AcceptTerms":              func(c string) error { _, err := signers.AcceptTerms(ctx, c); return err },
 		"Signers.AcceptTermsOnly":          func(c string) error { return signers.AcceptTermsOnly(ctx, c) },
+		"Signers.SetLanguage":              func(c string) error { _, err := signers.SetLanguage(ctx, c, "en"); return err },
 		"Signers.StopReminders":            func(c string) error { return signers.StopReminders(ctx, c) },
 		"Signers.VerifyOTP":                func(c string) error { return signers.VerifyOTP(ctx, c, "123456") },
 		"Signers.VerifyEmail":              func(c string) error { return signers.VerifyEmail(ctx, c, "123456") },

@@ -4,6 +4,8 @@ import "encoding/json"
 
 // Signer is the canonical signer object.
 type Signer struct {
+	// Language is the signing page and email language (pt-BR or en), or nil until selected.
+	Language *string `json:"language"`
 	// Resource is the API resource discriminator when present.
 	Resource string `json:"resource,omitempty"`
 	// ID is the signer identifier.

@@ -96,7 +96,7 @@ type SigningFeatures struct {
 	VerificationIdDocumentFaceMatchBasic bool `json:"VerificationIdDocumentFaceMatchBasic"`
 	// WhatsappNotification permits WhatsApp notifications and OTP verification.
 	WhatsappNotification bool `json:"WhatsappNotification"`
-	// VerificationBypass permits signing without an OTP.
+	// VerificationBypass is retained for workspaces that return this entitlement.
 	VerificationBypass bool `json:"VerificationBypass"`
 	// Embed permits embedded signers, allowed origins and embed sessions.
 	Embed bool `json:"Embed"`
@@ -122,6 +122,10 @@ type AccountBalances struct {
 
 // AccountUsage is the plan and remaining allowances, without payment information.
 type AccountUsage struct {
+	// Type is plan or custom_contract.
+	Type string `json:"type"`
+	// Features lists included subscription features.
+	Features []Feature `json:"features"`
 	// Plan is the plan name; nil means no plan or a retired plan.
 	Plan *string `json:"plan"`
 	// DocumentsRenewalDate is the next allowance date, or nil before the first
@@ -153,4 +157,101 @@ type UpdateNotificationPolicyRequest struct {
 	Events NotificationPolicyEvents `json:"events,omitempty"`
 	// OwnersReceiveAll changes owner push delivery for all members' documents.
 	OwnersReceiveAll *bool `json:"owners_receive_all,omitempty"`
+}
+
+// Feature is an add-on included in the workspace subscription.
+type Feature struct {
+	// ID identifies the feature.
+	ID string `json:"id"`
+	// Code is the feature identifier used by integrations.
+	Code string `json:"code"`
+	// Name is the display label.
+	Name string `json:"name"`
+}
+
+// AccountIdentity describes the workspace's legal identity. Before the first
+// save, all values including the fields inside Address are null.
+type AccountIdentity struct {
+	// ID identifies the saved identity.
+	ID *string `json:"id"`
+	// TaxpayerID is a CPF or CNPJ.
+	TaxpayerID *string `json:"taxpayer_id"`
+	// Name is the legal name of the person or company.
+	Name *string `json:"name"`
+	// PhoneNumber is the contact number.
+	PhoneNumber *string `json:"phone_number"`
+	// Email is the contact address.
+	Email *string `json:"email"`
+	// MunicipalInscription is the municipal registration.
+	MunicipalInscription *string `json:"municipal_inscription"`
+	// StateInscription is the state registration.
+	StateInscription *string `json:"state_inscription"`
+	// Company is the optional company name.
+	Company *string `json:"company"`
+	// Address is the registered address.
+	Address AccountIdentityAddress `json:"address"`
+	// CreatedAt records the first save.
+	CreatedAt *Timestamp `json:"created_at"`
+	// UpdatedAt records the latest change.
+	UpdatedAt *Timestamp `json:"updated_at"`
+}
+
+// AccountIdentityAddress contains the registered address. Each field is null
+// until the owner saves a legal identity.
+type AccountIdentityAddress struct {
+	// Line1 is the street address.
+	Line1 *string `json:"line1"`
+	// Line2 supplies additional address details.
+	Line2 *string `json:"line2"`
+	// HouseNumber is the street number.
+	HouseNumber *string `json:"house_number"`
+	// Neighborhood is the district.
+	Neighborhood *string `json:"neighborhood"`
+	// City is the municipality.
+	City *string `json:"city"`
+	// State is the state abbreviation.
+	State *string `json:"state"`
+	// PostalCode is the postal code (CEP).
+	PostalCode *string `json:"postal_code"`
+}
+
+// UpdateAccountIdentityAddress supplies address changes. Nil omits a field.
+// The first save requires Line1, HouseNumber, Neighborhood and PostalCode.
+type UpdateAccountIdentityAddress struct {
+	// Line1 is the street address.
+	Line1 *string `json:"line1,omitempty"`
+	// Line2 supplies additional address details.
+	Line2 *string `json:"line2,omitempty"`
+	// HouseNumber is the street number.
+	HouseNumber *string `json:"house_number,omitempty"`
+	// Neighborhood is the district.
+	Neighborhood *string `json:"neighborhood,omitempty"`
+	// City is the municipality.
+	City *string `json:"city,omitempty"`
+	// State is the state abbreviation.
+	State *string `json:"state,omitempty"`
+	// PostalCode is the postal code (CEP).
+	PostalCode *string `json:"postal_code,omitempty"`
+}
+
+// UpdateAccountIdentityRequest supplies legal identity fields. The first save
+// requires Name, TaxpayerID, PhoneNumber, Email and Address. Later saves merge
+// only supplied fields.
+type UpdateAccountIdentityRequest struct {
+	// Name is the legal name.
+	Name *string `json:"name,omitempty"`
+	// TaxpayerID is the CPF or CNPJ.
+	TaxpayerID *string `json:"taxpayer_id,omitempty"`
+	// PhoneNumber is the contact number.
+	PhoneNumber *string `json:"phone_number,omitempty"`
+	// Email is the contact address.
+	Email *string `json:"email,omitempty"`
+	// MunicipalInscription sets the municipal registration.
+	MunicipalInscription *string `json:"municipal_inscription,omitempty"`
+	// StateInscription sets the state registration.
+	StateInscription *string `json:"state_inscription,omitempty"`
+	// Company sets the optional company name.
+	Company *string `json:"company,omitempty"`
+	// Address supplies changes to the registered address.
+	Address *UpdateAccountIdentityAddress `json:"address,omitempty"`
 }

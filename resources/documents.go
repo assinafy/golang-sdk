@@ -33,7 +33,8 @@ func NewDocumentResource(httpClient *internal.HTTPClient, accountID string) *Doc
 // created Document. The file is a PDF, or a DOC, DOCX or ODT text document that
 // the API converts to PDF; at most 25 MB and 2,000 pages. The SDK checks the
 // name and size locally and the API validates the format. The SDK also sends
-// fileName as a compatibility "name" part plus optional metadata fields. It
+// fileName as a compatibility "name" part plus optional metadata fields.
+// Set metadata["team_id"] to file the document under a team. Upload
 // requires client authentication; an empty accountID uses the default.
 // Processing continues asynchronously after the response.
 // POST /accounts/{account_id}/documents.
@@ -450,4 +451,21 @@ func (r *DocumentResource) ListWatchers(ctx context.Context, documentID string) 
 func (r *DocumentResource) SetWatchers(ctx context.Context, documentID string, body *models.SetDocumentWatchersRequest) ([]models.Signer, error) {
 	path := "/documents/" + url.PathEscape(documentID) + "/watchers"
 	return fetchList[models.Signer](ctx, r.http.NewRequest(http.MethodPut, path).WithBody(body))
+}
+
+// SetTeam returns the filed document using owner or sender authentication.
+// A nil teamID makes it visible workspace-wide (owners only). Move documents
+// in an envelope through Envelopes.SetTeam.
+// PUT /documents/{document_id}/team.
+func (r *DocumentResource) SetTeam(ctx context.Context, documentID string, teamID *string) (*models.Document, error) {
+	path := "/documents/" + url.PathEscape(documentID) + "/team"
+	return fetch[models.Document](ctx, r.http.NewRequest(http.MethodPut, path).WithBody(map[string]*string{"team_id": teamID}))
+}
+
+// DeleteIfUnassigned deletes an authenticated document only if it has no
+// assignment. A 409 DocumentAssigned leaves the document and invitations intact.
+// DELETE /documents/{document_id}?unassigned_only=true.
+func (r *DocumentResource) DeleteIfUnassigned(ctx context.Context, documentID string) error {
+	_, err := r.http.NewRequest(http.MethodDelete, "/documents/"+url.PathEscape(documentID)).WithQuery("unassigned_only", "true").Execute(ctx, nil)
+	return err
 }

@@ -319,3 +319,19 @@ func TestSignAndGet(t *testing.T) {
 		}
 	}
 }
+
+func TestCertificateDefaultsToVirtual(t *testing.T) {
+	h, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/documents/d/assignments" {
+			t.Errorf("request %s %s", r.Method, r.URL)
+		}
+		checkJSONContract(t, w, r, map[string]any{"signers": []map[string]string{{"id": "s", "verification_method": "DigitalCertificate"}}, "max_total_credits": 0})
+		writeJSONResponse(w, `{"status":200,"data":{"method":"virtual","id":"a"}}`)
+	})
+	assignment, err := NewAssignmentResource(h).Create(t.Context(), "d", &models.CreateAssignmentRequest{
+		MaxTotalCredits: new(float64), Signers: []models.SignerReference{{ID: "s", VerificationMethod: models.VerificationMethodDigitalCertificate}},
+	})
+	if err != nil || assignment.Method != models.MethodVirtual {
+		t.Fatalf("default assignment: %v %v", assignment, err)
+	}
+}

@@ -113,9 +113,9 @@ type CreateAssignmentRequest struct {
 	// MaxTotalCredits rejects a cost above this ceiling before charging. A
 	// pointer to zero permits only zero-credit creation; nil omits the ceiling.
 	MaxTotalCredits *float64 `json:"max_total_credits,omitempty"`
-	// Method is required and must be MethodVirtual or MethodCollect.
+	// Method defaults to MethodVirtual. MethodCollect requires Entries.
 	Method AssignmentMethod `json:"method,omitempty"`
-	// Signers identifies required participants and their delivery settings.
+	// Signers is required for virtual. Collect can infer signers from Entries.
 	Signers []SignerReference `json:"signers,omitempty"`
 	// SignerIDs is the legacy alternative to Signers for signer UUIDs.
 	SignerIDs []string `json:"signer_ids,omitempty"`
@@ -188,7 +188,7 @@ type AssignmentField struct {
 	SignerID string `json:"signer_id"`
 	// FieldID identifies the field definition being placed.
 	FieldID string `json:"field_id"`
-	// DisplaySettings is the optional placement object, commonly DisplaySettings.
+	// DisplaySettings is the required placement object for collect fields.
 	DisplaySettings any `json:"display_settings,omitempty"`
 }
 

@@ -187,6 +187,9 @@ func TestHTTPClientEncodesHeadersQueryAndJSONBody(t *testing.T) {
 		if r.Method != http.MethodPost || r.URL.Path != "/documents" || r.URL.Query().Get("search") != "a b" {
 			t.Errorf("request = %s %s", r.Method, r.URL.String())
 		}
+		if r.Header.Get("Accept-Language") != "en" {
+			t.Error("preferred language missing")
+		}
 		if _, exists := r.URL.Query()["empty"]; exists {
 			t.Error("empty query value must be omitted")
 		}
@@ -205,6 +208,7 @@ func TestHTTPClientEncodesHeadersQueryAndJSONBody(t *testing.T) {
 	defer server.Close()
 
 	client := NewHTTPClient(server.URL, "", "token", time.Second)
+	client.SetAcceptLanguage("en")
 	_, err := client.NewRequest(http.MethodPost, "/documents").
 		WithQuery("search", "a b").
 		WithQuery("empty", "").

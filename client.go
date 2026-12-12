@@ -80,6 +80,8 @@ type Client struct {
 
 	// Accounts provides authenticated workspace profile, theme, logo, and stats operations.
 	Accounts *resources.AccountResource
+	// Teams manages workspace visibility and membership.
+	Teams *resources.TeamResource
 	// Documents provides authenticated document upload, lifecycle, artifact, and tag operations.
 	Documents *resources.DocumentResource
 	// Contracts provides authenticated contract terms, amendments, renewals and termination.
@@ -146,6 +148,9 @@ type ClientOptions struct {
 	// is accepted only for loopback development fixtures. SandboxBaseURL selects
 	// the test environment.
 	BaseURL string
+	// AcceptLanguage sets the preferred API message language (pt-BR or en).
+	// Empty uses the server's default. Recipient preferences control notifications.
+	AcceptLanguage string
 	// Timeout is the per-request HTTP timeout. Zero or negative values use 30 seconds.
 	Timeout time.Duration
 }
@@ -174,9 +179,12 @@ func NewClient(opts ClientOptions) (*Client, error) {
 		httpClient = internal.NewHTTPClient(opts.BaseURL, opts.APIKey, opts.Token, opts.Timeout)
 	}
 
+	httpClient.SetAcceptLanguage(opts.AcceptLanguage)
+
 	return &Client{
 		accountID:       opts.AccountID,
 		Accounts:        resources.NewAccountResource(httpClient, opts.AccountID),
+		Teams:           resources.NewTeamResource(httpClient, opts.AccountID),
 		Documents:       resources.NewDocumentResource(httpClient, opts.AccountID),
 		Contracts:       resources.NewContractResource(httpClient, opts.AccountID),
 		Envelopes:       resources.NewEnvelopeResource(httpClient, opts.AccountID),

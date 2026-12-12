@@ -272,14 +272,14 @@ func TestCreateFromTemplateDoesNotMutateOptions(t *testing.T) {
 			http.Error(w, "invalid request body", http.StatusBadRequest)
 			return
 		}
-		if len(body.Signers) != 1 || body.Signers[0].ID != "signer1" {
+		if body.TeamID != "team" || len(body.Signers) != 1 || body.Signers[0].ID != "signer1" {
 			t.Errorf("signers = %+v", body.Signers)
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"status":200,"data":{"id":"doc1","name":"from-template.pdf","status":"uploaded"}}`)
 	})
 
-	opts := &models.CreateDocumentFromTemplateOptions{Name: "from-template.pdf"}
+	opts := &models.CreateDocumentFromTemplateOptions{Name: "from-template.pdf", TeamID: "team"}
 	r := NewDocumentResource(httpClient, "acc1")
 	if _, err := r.CreateFromTemplate(context.Background(), "", "template1", []models.TemplateSigner{{RoleID: "role1", ID: "signer1"}}, opts); err != nil {
 		t.Fatalf("CreateFromTemplate: %v", err)
@@ -504,5 +504,20 @@ func TestDocumentUploadValidation(t *testing.T) {
 				t.Fatalf("error = %v", err)
 			}
 		})
+	}
+}
+
+func TestDeleteIfUnassigned(t *testing.T) {
+	h, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodDelete || r.URL.RequestURI() != "/documents/d%2F1?unassigned_only=true" || r.Header.Get("X-Api-Key") != "key" || r.ContentLength != 0 {
+			t.Errorf("request %s %s", r.Method, r.URL)
+		}
+		w.WriteHeader(http.StatusConflict)
+		writeJSONResponse(w, `{"status":409,"code":"DocumentAssigned","message":"Already assigned"}`)
+	})
+	err := NewDocumentResource(h, "").DeleteIfUnassigned(t.Context(), "d/1")
+	var api *sdkerrors.APIError
+	if !errors.As(err, &api) || api.StatusCode != http.StatusConflict || api.Code != "DocumentAssigned" {
+		t.Fatalf("guarded deletion: %v", err)
 	}
 }

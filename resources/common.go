@@ -41,7 +41,7 @@ func nonNil[T any](values []T) []T {
 }
 
 func requireVirtualDigitalCertificate(method models.AssignmentMethod, verificationMethod string) error {
-	if verificationMethod == models.VerificationMethodDigitalCertificate && method != models.MethodVirtual {
+	if verificationMethod == models.VerificationMethodDigitalCertificate && method != "" && method != models.MethodVirtual {
 		return sdkerrors.ErrDigitalCertificateRequiresVirtual
 	}
 	return nil

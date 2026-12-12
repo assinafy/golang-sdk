@@ -5,8 +5,8 @@
 [![CI](https://github.com/assinafy/golang-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/assinafy/golang-sdk/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/assinafy/golang-sdk/v2.svg)](https://pkg.go.dev/github.com/assinafy/golang-sdk/v2)
 
-Cliente Go, só com a biblioteca padrão, para as 144 operações de integração da [API Assinafy v1](https://api.assinafy.com.br/v1/docs),
-autenticado por chave de API ou OAuth; login, senha, 2FA e chaves de API ficam no app.
+Cliente Go, só com a biblioteca padrão, para as 158 operações de integração da [API Assinafy v1](https://api.assinafy.com.br/v1/docs),
+autenticado por chave de API ou OAuth. Crie as credenciais no aplicativo.
 Requer Go 1.26+ e TLS 1.2+. Métodos, campos de requisição, respostas, autenticação e
 erros estão em [docs/API.md](docs/API.md).
 
@@ -25,6 +25,7 @@ ser HTTPS; HTTP é aceito somente em loopback para testes locais.
 client, err := assinafy.NewClient(assinafy.ClientOptions{
 	APIKey: os.Getenv("ASSINAFY_API_KEY"), AccountID: os.Getenv("ASSINAFY_ACCOUNT_ID"),
 	BaseURL: assinafy.SandboxBaseURL,
+	AcceptLanguage: "pt-BR",
 })
 ```
 
@@ -48,6 +49,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strings"
 	"time"
 
 	assinafy "github.com/assinafy/golang-sdk/v2"
@@ -57,6 +59,22 @@ import (
 func must[T any](value T, err error) T {
 	if err != nil { log.Fatal(err) }
 	return value
+}
+
+func findOrCreateSigner(ctx context.Context, client *assinafy.Client, email string) *models.Signer {
+	for page := 1; ; page++ {
+		result := must(client.Signers.List(ctx, "", &models.ListParams{Search: email, Page: page}))
+		for i := range result.Data {
+			signer := &result.Data[i]
+			if signer.Email != nil && strings.EqualFold(*signer.Email, email) {
+				return signer
+			}
+		}
+		if page >= result.Pagination.PageCount { break }
+	}
+	return must(client.Signers.Create(ctx, "", &models.CreateSignerRequest{
+		FullName: os.Getenv("ASSINAFY_SIGNER_NAME"), Email: &email,
+	}))
 }
 
 func main() {
@@ -71,10 +89,7 @@ func main() {
 	document := must(client.Documents.Upload(ctx, "", pdf, "document.pdf", nil))
 	fmt.Printf("document=%s\n", document.ID)
 
-	email := os.Getenv("ASSINAFY_SIGNER_EMAIL")
-	signer := must(client.Signers.Create(ctx, "", &models.CreateSignerRequest{
-		FullName: os.Getenv("ASSINAFY_SIGNER_NAME"), Email: &email,
-	}))
+	signer := findOrCreateSigner(ctx, client, os.Getenv("ASSINAFY_SIGNER_EMAIL"))
 	fmt.Printf("signer=%s\n", signer.ID)
 	estimate := must(client.Assignments.EstimateCostWithRequest(ctx, document.ID,
 		&models.EstimateAssignmentCostRequest{
@@ -119,7 +134,8 @@ func main() {
 Guarde cada ID assim que for criado: upload, criação de signatário e convite não são
 transacionais e não devem ser repetidos após um resultado de rede incerto. Reutilize
 um signatário existente porque o e-mail é único na conta. Assignments `collect`
-exigem páginas e campos com coordenadas de 150 DPI; o fluxo `virtual` não exige.
+exigem `metadata_ready`, IDs de página e campos com coordenadas de 150 DPI.
+A assinatura `collect` usa imagens de assinatura e rubrica. O padrão é `virtual`.
 
 ## Verificação, notificação e assinatura
 
@@ -127,7 +143,7 @@ exigem páginas e campos com coordenadas de 150 DPI; o fluxo `virtual` não exig
 - `Whatsapp`: notificação e OTP por WhatsApp; exige o recurso no plano (403 `PlanRestricted`).
 - `IdDocumentFaceMatchBasic`: captura biométrica hospedada, CPF válido, consentimento
   explícito e revisão pela conta quando o resultado fica `InReview`.
-- `DigitalCertificate`: ICP-Brasil A1/A3 via Web PKI, CPF correspondente, assignment
+- `DigitalCertificate`: ICP-Brasil A1/A3 via Web PKI, CPF ou CNPJ correspondente, assignment
   virtual e signatário sozinho no passo; estime o preço do plano antes de criar.
 
 Links de `Assignment.SigningURLs` permitem pedir o convite por e-mail; WhatsApp e
@@ -159,13 +175,33 @@ Template com `IdempotencyKey` delega validação e novas tentativas à API. `Sch
 agenda envios, `Documents.SetWatchers` define observadores e `Documents.Cancel` cancela
 um documento pendente sem apagá-lo; veja a [referência](docs/API.md#scheduled-sends-and-document-participants).
 
+## Equipes, identidade e contratos
+
+`client.Teams.List` usa `teams:read`. Proprietários gerenciam equipes e membros com
+`teams:write`. Para restringir o acesso desde o upload, passe `map[string]string{"team_id": teamID}`
+como metadados. Use `Documents.SetTeam` ou `Envelopes.SetTeam` para mover o conteúdo.
+Se o proprietário enviar `nil`, todos na conta terão acesso. `Documents.DeleteIfUnassigned`
+só apaga documentos sem solicitação de assinatura, inclusive em envios simultâneos.
+
+`Accounts.GetIdentity` e `UpdateIdentity` usam a chave ou o token de usuário do
+proprietário. `Accounts.Usage` informa o tipo da assinatura, recursos e saldos.
+`AcceptLanguage` seleciona o idioma das respostas. Com o código de acesso,
+`Signers.SetLanguage` salva `pt-BR` ou `en` para a página de assinatura e os e-mails.
+
+Após o upload, use `Contracts.Set` para registrar os termos e `Get` para consultá-los.
+Envie `UpdatedAt` ao editar. Em caso de 409 `ContractChanged`, releia os termos.
+`Related` reúne os aditivos. `Renew` e `Terminate` controlam a vigência separadamente
+das assinaturas. Veja [equipes e identidade](docs/API.md#workspace-identity-and-team-payloads)
+e [contratos](docs/API.md#contract-tracking-payloads).
+
 ## OAuth de marketplace
 
 Use `oauth.Config` com autorização por código, PKCE S256 e um `state` novo por
 tentativa. Valide `state` e `iss`, troque o código imediatamente, salve o token antes
 do uso e conecte o `oauth.TokenSource` ao `Client`. Refresh tokens rotacionam: salve o
 novo token antes de expô-lo, serialize renovações por conexão e use uma trava no
-armazenamento quando houver várias instâncias. `oauth.ErrRefreshIndeterminate` exige
+armazenamento quando houver várias instâncias. Cada renovação reinicia o prazo de 30 dias. Reutilizar o token anterior
+encerra a conexão. `oauth.ErrRefreshIndeterminate` exige
 reconexão, salvo quando o armazenamento já contém um token diferente e mais recente.
 Na desconexão, pare chamadas, espere a renovação, revogue o último refresh token salvo
 e só então apague-o. Valide `id_token` RS256 com o JWKS do emissor; o SDK não faz isso.
@@ -192,7 +228,7 @@ voltam como `[]byte` e devem ser gravados com permissões restritas.
 
 ## Referência e desenvolvimento
 
-- [docs/API.md](docs/API.md): 144 operações, payloads completos, paginação e binários.
+- [docs/API.md](docs/API.md): 158 operações, payloads completos, paginação e binários.
 - [Go Reference](https://pkg.go.dev/github.com/assinafy/golang-sdk/v2): todos os símbolos exportados.
 - [SECURITY.md](SECURITY.md): comunicação privada de vulnerabilidades.
 - Modelos, contratos, campos, templates, atividades e preferências estão na

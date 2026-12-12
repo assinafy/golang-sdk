@@ -4,6 +4,8 @@ package models
 // the subject of some webhook events. Not every field is populated in every
 // context: is_password_set, for example, is emitted for webhook subjects only.
 type User struct {
+	// Language is the preferred message, email and push language (pt-BR or en), or nil until selected.
+	Language *string `json:"language"`
 	// ID is the user identifier.
 	ID string `json:"id"`
 	// Name is the user's display name.

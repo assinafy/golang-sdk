@@ -156,3 +156,12 @@ func (r *EnvelopeResource) EstimateResendCost(ctx context.Context, accountID, en
 	path := r.path(accountID) + "/" + url.PathEscape(envelopeID) + "/signers/" + url.PathEscape(signerID) + "/estimate-resend-cost"
 	return fetch[models.CostEstimate](ctx, r.http.NewRequest(http.MethodPost, path))
 }
+
+// SetTeam returns the filed envelope and moves its documents with it. An owner
+// may pass nil for workspace-wide visibility. A sender must own every document
+// ever included and belong to the destination team.
+// PUT /accounts/{account_id}/envelopes/{envelope_id}/team.
+func (r *EnvelopeResource) SetTeam(ctx context.Context, accountID, envelopeID string, teamID *string) (*models.DocumentEnvelope, error) {
+	path := r.path(accountID) + "/" + url.PathEscape(envelopeID) + "/team"
+	return fetch[models.DocumentEnvelope](ctx, r.http.NewRequest(http.MethodPut, path).WithBody(map[string]*string{"team_id": teamID}))
+}

@@ -72,6 +72,8 @@ type UpdateEnvelopeRequest struct {
 
 // DocumentEnvelope groups documents that retain individual signing lifecycles.
 type DocumentEnvelope struct {
+	// TeamID identifies the team shared by the documents, or nil for workspace visibility.
+	TeamID *string `json:"team_id"`
 	// Resource is present on single-resource responses.
 	Resource string `json:"resource,omitempty"`
 	// ID identifies the envelope.

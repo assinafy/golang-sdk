@@ -59,10 +59,10 @@ func TestDocumentedOperationWireContracts(t *testing.T) {
 		{
 			name: "signer self", method: http.MethodGet, path: "/signers/self",
 			query:    url.Values{"signer-access-code": {"sign-code"}},
-			response: `{"status":200,"data":{"id":"signer-1","full_name":"Ada","has_accepted_terms":true,"has_signature":true}}`,
+			response: `{"status":200,"data":{"id":"signer-1","full_name":"Ada","has_accepted_terms":true,"has_signature":true,"language":"en"}}`,
 			call: func(httpClient *internal.HTTPClient) error {
 				got, err := NewSignerResource(httpClient, "").GetSelf(ctx, "sign-code")
-				if err == nil && (got.ID != "signer-1" || !got.HasSignature) {
+				if err == nil && (got.ID != "signer-1" || !got.HasSignature || got.Language == nil || *got.Language != "en") {
 					return fmt.Errorf("decoded signer self = %+v", got)
 				}
 				return err
@@ -394,11 +394,11 @@ func TestAdditionalMethodWireContracts(t *testing.T) {
 			name: "document upload", method: http.MethodPost, path: "/accounts/acc%2F1/documents", authenticated: true,
 			multipart: &multipartContract{
 				field: "file", filename: "contract.pdf", content: []byte("%PDF-1.1"),
-				values: map[string][]string{"name": {"contract.pdf"}, "source": {"test"}},
+				values: map[string][]string{"name": {"contract.pdf"}, "source": {"test"}, "team_id": {"team"}},
 			},
 			response: `{"status":200,"data":{"id":"document-1","name":"contract.pdf","status":"uploaded"}}`,
 			call: func(h *internal.HTTPClient) (any, error) {
-				return NewDocumentResource(h, "acc/1").Upload(ctx, "", []byte("%PDF-1.1"), "contract.pdf", map[string]string{"source": "test"})
+				return NewDocumentResource(h, "acc/1").Upload(ctx, "", []byte("%PDF-1.1"), "contract.pdf", map[string]string{"source": "test", "team_id": "team"})
 			},
 			want: &models.Document{ID: "document-1", Name: "contract.pdf", Status: models.StatusUploaded},
 		},

@@ -35,7 +35,7 @@ func TestNewClient(t *testing.T) {
 			if c == nil {
 				t.Fatal("expected non-nil client")
 			}
-			if c.Documents == nil || c.Contracts == nil || c.Envelopes == nil || c.Embed == nil || c.ScheduledSends == nil || c.Signers == nil || c.Assignments == nil ||
+			if c.Teams == nil || c.Documents == nil || c.Contracts == nil || c.Envelopes == nil || c.Embed == nil || c.ScheduledSends == nil || c.Signers == nil || c.Assignments == nil ||
 				c.Webhooks == nil || c.Templates == nil || c.Fields == nil ||
 				c.PublicDocuments == nil || c.SignerDocuments == nil ||
 				c.Accounts == nil || c.Users == nil || c.Tags == nil {
@@ -319,5 +319,27 @@ func TestStaticCredentialsOutrankATokenSource(t *testing.T) {
 				t.Fatalf("credential = %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestClientLanguage(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Accept-Language") != "en" || r.Header.Get("X-Api-Key") != "" || r.Header.Get("Authorization") != "" ||
+			r.Method != http.MethodPut || r.URL.RequestURI() != "/signers/language?signer-access-code=a%2Fb" {
+			t.Errorf("unexpected request %s %s", r.Method, r.URL)
+		}
+		data, err := io.ReadAll(r.Body)
+		if err != nil || string(data) != `{"language":"pt-BR"}` {
+			t.Errorf("language body %s, %v", data, err)
+		}
+		_, _ = io.WriteString(w, `{"status":200,"data":{"language":"pt-BR"}}`)
+	}))
+	defer server.Close()
+	client, err := NewClient(ClientOptions{APIKey: "key", BaseURL: server.URL, AcceptLanguage: "en"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := client.Signers.SetLanguage(t.Context(), "a/b", "pt-BR"); err != nil || got != "pt-BR" {
+		t.Fatalf("language %q, %v", got, err)
 	}
 }

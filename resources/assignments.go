@@ -49,9 +49,9 @@ func (r *AssignmentResource) List(ctx context.Context, params *models.ListParams
 
 // Create sends CreateAssignmentRequest for an authenticated document and returns
 // the created Assignment. It starts the virtual or collect signing workflow and
-// can dispatch signer notifications. A DigitalCertificate signer with any method
-// other than virtual returns errors.ErrDigitalCertificateRequiresVirtual before
-// a request; other validation or balance failures are API errors.
+// can dispatch signer notifications. An omitted method defaults to virtual.
+// An explicit non-virtual method for a DigitalCertificate signer returns
+// errors.ErrDigitalCertificateRequiresVirtual before a request.
 // POST /documents/{document_id}/assignments.
 func (r *AssignmentResource) Create(ctx context.Context, documentID string, body *models.CreateAssignmentRequest) (*models.Assignment, error) {
 	if err := validateAssignmentCertificateMethod(body); err != nil {
@@ -97,11 +97,9 @@ func (r *AssignmentResource) EstimateCostWithRequest(ctx context.Context, docume
 	if len(body.Signers) == 0 {
 		return nil, fmt.Errorf("%w: at least one signer is required for a cost estimate", sdkerrors.ErrInvalidInput)
 	}
-	if body.Method != "" {
-		for _, signer := range body.Signers {
-			if err := requireVirtualDigitalCertificate(body.Method, signer.VerificationMethod); err != nil {
-				return nil, err
-			}
+	for _, signer := range body.Signers {
+		if err := requireVirtualDigitalCertificate(body.Method, signer.VerificationMethod); err != nil {
+			return nil, err
 		}
 	}
 	path := "/documents/" + url.PathEscape(documentID) + "/assignments/estimate-cost"
