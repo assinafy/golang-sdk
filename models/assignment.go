@@ -314,9 +314,23 @@ type SignDocumentItem struct {
 	FieldID string `json:"fieldId"`
 	// PageID is the required document-page identifier.
 	PageID string `json:"pageId"`
-	// Value is the required field value submitted by the signer. Signature and
-	// initial fields use stored images instead; signatureDate uses server time.
+	// Value supplies text or an exact choice label. Signature and initial
+	// fields use stored images and signatureDate uses server time.
 	Value string `json:"value"`
+	// JSONValue overrides Value for a checkbox boolean, number or explicit null.
+	JSONValue *json.RawMessage `json:"-"`
+}
+
+// MarshalJSON sends one value per item, preserving JSON false, zero and null.
+func (i SignDocumentItem) MarshalJSON() ([]byte, error) {
+	type plain SignDocumentItem
+	if i.JSONValue == nil {
+		return json.Marshal(plain(i))
+	}
+	return json.Marshal(struct {
+		plain
+		Value json.RawMessage `json:"value"`
+	}{plain(i), *i.JSONValue})
 }
 
 // WhatsAppNotification is a row from

@@ -5,6 +5,19 @@ All notable changes to the Assinafy Go SDK are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.0] - 2026-12-14
+
+### Added
+
+- Choice fields accept option labels and menu or radio layouts. Assignment
+  items expose the options offered to the signer.
+- `SignDocumentItem.JSONValue` sends checkbox booleans, numbers and explicit
+  nulls. Use `Value` for text and choice labels.
+- `Tags.WithExpand` requests usage flags and document, template and default
+  template counts for tag lists, creation and updates.
+- User profiles expose `IsMFAEnabled`. Team and workspace identity responses
+  retain the resource identifier.
+
 ## [2.8.0] - 2026-12-12
 
 ### Added

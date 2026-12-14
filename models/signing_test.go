@@ -42,3 +42,26 @@ func TestClosedSigningDocument(t *testing.T) {
 		t.Fatalf("open signer state lost: %s, %v", encoded, err)
 	}
 }
+
+func TestSignDocumentItemValue(t *testing.T) {
+	item := SignDocumentItem{ItemID: "i", FieldID: "f", PageID: "p", Value: "Annual"}
+	for _, tc := range []struct {
+		raw  *json.RawMessage
+		want string
+	}{
+		{nil, `"Annual"`},
+		{new(json.RawMessage("false")), "false"},
+		{new(json.RawMessage("0")), "0"},
+		{new(json.RawMessage("null")), "null"},
+	} {
+		item.JSONValue = tc.raw
+		data, err := json.Marshal(item)
+		if err != nil || string(data) != `{"itemId":"i","fieldId":"f","pageId":"p","value":`+tc.want+`}` {
+			t.Errorf("value %s: %s, %v", tc.want, data, err)
+		}
+	}
+	item.JSONValue = new(json.RawMessage("invalid"))
+	if _, err := json.Marshal(item); err == nil {
+		t.Error("malformed JSON value accepted")
+	}
+}

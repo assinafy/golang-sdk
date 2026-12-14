@@ -111,8 +111,8 @@ func TestAccountIdentity(t *testing.T) {
 		{name: "empty profile", method: http.MethodGet, path: path, authenticated: true, response: `{"status":200,"data":{"id":null,"name":null,"address":{"line1":null},"created_at":null}}`, want: &models.AccountIdentity{},
 			call: func(h *internal.HTTPClient) (any, error) { return NewAccountResource(h, "a/1").GetIdentity(ctx, "") }},
 		{name: "partial address", method: http.MethodPut, path: path, authenticated: true, jsonBody: map[string]any{"address": map[string]string{"line2": ""}},
-			response: `{"status":200,"data":{"id":"profile","address":{"line1":"Street","line2":""},"created_at":"2026-01-01"}}`,
-			want:     &models.AccountIdentity{ID: new("profile"), Address: models.AccountIdentityAddress{Line1: new("Street"), Line2: new("")}, CreatedAt: new(models.Timestamp("2026-01-01"))},
+			response: `{"status":200,"data":{"resource":"customer","id":"profile","address":{"line1":"Street","line2":""},"created_at":"2026-01-01"}}`,
+			want:     &models.AccountIdentity{Resource: "customer", ID: new("profile"), Address: models.AccountIdentityAddress{Line1: new("Street"), Line2: new("")}, CreatedAt: new(models.Timestamp("2026-01-01"))},
 			call: func(h *internal.HTTPClient) (any, error) {
 				return NewAccountResource(h, "default").UpdateIdentity(ctx, "a/1", &models.UpdateAccountIdentityRequest{Address: &models.UpdateAccountIdentityAddress{Line2: new("")}})
 			}},

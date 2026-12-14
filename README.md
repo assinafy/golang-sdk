@@ -5,7 +5,7 @@
 [![CI](https://github.com/assinafy/golang-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/assinafy/golang-sdk/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/assinafy/golang-sdk/v2.svg)](https://pkg.go.dev/github.com/assinafy/golang-sdk/v2)
 
-Cliente Go, só com a biblioteca padrão, para as 158 operações de integração da [API Assinafy v1](https://api.assinafy.com.br/v1/docs),
+Cliente Go, só com a biblioteca padrão, para as 159 operações de integração da [API Assinafy v1](https://api.assinafy.com.br/v1/docs),
 autenticado por chave de API ou OAuth. Crie as credenciais no aplicativo.
 Requer Go 1.26+ e TLS 1.2+. Métodos, campos de requisição, respostas, autenticação e
 erros estão em [docs/API.md](docs/API.md).
@@ -137,6 +137,17 @@ um signatário existente porque o e-mail é único na conta. Assignments `collec
 exigem `metadata_ready`, IDs de página e campos com coordenadas de 150 DPI.
 A assinatura `collect` usa imagens de assinatura e rubrica. O padrão é `virtual`.
 
+Para um campo `choice`, informe de 2 a 20 opções, como
+`Choices: &[]string{"Mensal", "Anual"}`. Use `Display: models.NullableValue("radio")`
+para exibir os botões. Em `SignDocumentItem.Value`, envie o texto exato da opção.
+Para marcar um `checkbox`, use `JSONValue: new(json.RawMessage("true"))` com
+`encoding/json`. Valide com `Fields.Validate` e o código do signatário.
+[Campos e valores](docs/API.md#choice-and-checkbox-fields).
+
+Consulte o uso de etiquetas com `client.Tags.WithExpand("in_use,documents_count").List(ctx, "", "")`.
+Para baixar o PDF PAdES com o token do link de conclusão, use
+`client.SignerDocuments.DownloadByToken(ctx, token, true)`.
+
 ## Verificação, notificação e assinatura
 
 - `Email`: notificação e OTP por e-mail.
@@ -228,7 +239,7 @@ voltam como `[]byte` e devem ser gravados com permissões restritas.
 
 ## Referência e desenvolvimento
 
-- [docs/API.md](docs/API.md): 158 operações, payloads completos, paginação e binários.
+- [docs/API.md](docs/API.md): 159 operações, payloads completos, paginação e binários.
 - [Go Reference](https://pkg.go.dev/github.com/assinafy/golang-sdk/v2): todos os símbolos exportados.
 - [SECURITY.md](SECURITY.md): comunicação privada de vulnerabilidades.
 - Modelos, contratos, campos, templates, atividades e preferências estão na

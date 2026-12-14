@@ -15,21 +15,23 @@ func TestTeamOperations(t *testing.T) {
 	const teamPath = base + "/t%2F1"
 	const memberPath = "/accounts/a%2F1/members/u%2F1/credentials"
 	const teamJSON = `{"id":"t/1","name":"Legal","visibility":"sender","member_ids":["u/1"],"created_at":"2026-01-01","updated_at":"2026-02-01"}`
-	const response = `{"status":200,"data":` + teamJSON + `}`
+	response := `{"status":200,"data":{"resource":"team",` + teamJSON[1:] + `}`
 	const reachJSON = `{"status":200,"data":{"api_key":false,"oauth_grants":[{"id":"grant","client":null,"workspace_wide":true}]}}`
 	team := models.Team{ID: "t/1", Name: "Legal", Visibility: "sender", MemberIDs: []string{"u/1"}, CreatedAt: "2026-01-01", UpdatedAt: "2026-02-01"}
+	single := team
+	single.Resource = "team"
 	reach := &models.TeamCredentialReach{OAuthGrants: []models.TeamOAuthGrant{{ID: "grant", WorkspaceWide: true}}}
 	runWireCases(t, []wireCase{
 		{name: "list", method: http.MethodGet, path: base, authenticated: true,
 			response: `{"status":200,"data":[` + teamJSON + `]}`, want: []models.Team{team},
 			call: func(h *internal.HTTPClient) (any, error) { return NewTeamResource(h, "a/1").List(ctx, "") }},
 		{name: "create", method: http.MethodPost, path: base, authenticated: true,
-			jsonBody: map[string]string{"name": "Legal", "visibility": "sender"}, response: response, want: &team,
+			jsonBody: map[string]string{"name": "Legal", "visibility": "sender"}, response: response, want: &single,
 			call: func(h *internal.HTTPClient) (any, error) {
 				return NewTeamResource(h, "default").Create(ctx, "a/1", &models.CreateTeamRequest{Name: "Legal", Visibility: "sender"})
 			}},
 		{name: "update", method: http.MethodPut, path: teamPath, authenticated: true,
-			jsonBody: map[string]string{"visibility": "sender"}, response: response, want: &team,
+			jsonBody: map[string]string{"visibility": "sender"}, response: response, want: &single,
 			call: func(h *internal.HTTPClient) (any, error) {
 				return NewTeamResource(h, "a/1").Update(ctx, "", "t/1", &models.UpdateTeamRequest{Visibility: new("sender")})
 			}},
@@ -42,7 +44,7 @@ func TestTeamOperations(t *testing.T) {
 			call: func(h *internal.HTTPClient) (any, error) {
 				return NewTeamResource(h, "a/1").AddMembers(ctx, "", "t/1", []string{"u/1"})
 			}},
-		{name: "remove member", method: http.MethodDelete, path: teamPath + "/members/u%2F2", authenticated: true, response: response, want: &team,
+		{name: "remove member", method: http.MethodDelete, path: teamPath + "/members/u%2F2", authenticated: true, response: response, want: &single,
 			call: func(h *internal.HTTPClient) (any, error) {
 				return NewTeamResource(h, "a/1").RemoveMember(ctx, "", "t/1", "u/2")
 			}},

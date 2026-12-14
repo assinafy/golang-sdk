@@ -14,6 +14,14 @@ type Tag struct {
 	Name string `json:"name"`
 	// Color is a nullable 6-character hexadecimal color.
 	Color *string `json:"color,omitempty"`
+	// InUse reports any document, template or template default using the tag.
+	InUse *bool `json:"in_use,omitempty"`
+	// DocumentsCount counts documents carrying the tag when expanded.
+	DocumentsCount *int `json:"documents_count,omitempty"`
+	// TemplatesCount counts templates carrying the tag when expanded.
+	TemplatesCount *int `json:"templates_count,omitempty"`
+	// DefaultForTemplatesCount counts templates that apply the tag to new documents.
+	DefaultForTemplatesCount *int `json:"default_for_templates_count,omitempty"`
 	// CreatedAt is the creation date-time when included.
 	CreatedAt Timestamp `json:"created_at,omitempty"`
 	// UpdatedAt is the last-update date-time when included.

@@ -35,6 +35,10 @@ type FieldDefinition struct {
 	Name string `json:"name"`
 	// Type is the API field-type code returned by GET /field-types.
 	Type string `json:"type"`
+	// Choices lists the available labels. Assignment items retain the original labels.
+	Choices *[]string `json:"choices,omitempty"`
+	// Display is the current choice layout, menu or radio.
+	Display string `json:"display,omitempty"`
 	// Regex is the nullable validation expression for custom fields.
 	Regex *string `json:"regex,omitempty"`
 	// IsPreDefined reports whether Assinafy supplied the definition.
@@ -58,6 +62,10 @@ type CreateFieldDefinitionRequest struct {
 	Type string `json:"type"`
 	// Name is the required display name.
 	Name string `json:"name"`
+	// Choices supplies the 2 to 20 distinct labels required for a choice field.
+	Choices *[]string `json:"choices,omitempty"`
+	// Display selects menu or radio. An explicit null selects menu.
+	Display *Nullable[string] `json:"display,omitempty"`
 	// Regex is an optional validation expression; nil omits it.
 	Regex *string `json:"regex,omitempty"`
 	// ClearRegex sends regex:null. On creation, this explicitly selects no regex.
@@ -83,6 +91,10 @@ type UpdateFieldDefinitionRequest struct {
 	Type *string `json:"type,omitempty"`
 	// Name optionally changes the display name; nil leaves it unchanged.
 	Name *string `json:"name,omitempty"`
+	// Choices replaces the labels of a choice field. Nil leaves them unchanged.
+	Choices *[]string `json:"choices,omitempty"`
+	// Display selects menu or radio. An explicit null selects menu.
+	Display *Nullable[string] `json:"display,omitempty"`
 	// Regex optionally changes the validation expression; nil leaves it unchanged
 	// unless ClearRegex is true.
 	Regex *string `json:"regex,omitempty"`

@@ -259,12 +259,19 @@ func TestAssignmentsSignSendsAccessCode(t *testing.T) {
 		if got := r.URL.Query().Get("signer-access-code"); got != "code-1" {
 			t.Errorf("access code = %q", got)
 		}
-		w.Header().Set("Content-Type", "application/json")
+		assertNoClientAuth(t, r)
+		checkJSONContract(t, w, r, []map[string]any{
+			{"itemId": "i", "fieldId": "choice", "pageId": "p", "value": "A"},
+			{"itemId": "j", "fieldId": "checkbox", "pageId": "p", "value": false},
+		})
 		_, _ = io.WriteString(w, `{"status":200,"data":[]}`)
 	})
 
 	a := NewAssignmentResource(httpClient)
-	err := a.Sign(context.Background(), "did", "aid", "code-1", []models.SignDocumentItem{{ItemID: "i", FieldID: "f", PageID: "p", Value: "v"}})
+	err := a.Sign(context.Background(), "did", "aid", "code-1", []models.SignDocumentItem{
+		{ItemID: "i", FieldID: "choice", PageID: "p", Value: "A"},
+		{ItemID: "j", FieldID: "checkbox", PageID: "p", JSONValue: new(json.RawMessage("false"))},
+	})
 	if err != nil {
 		t.Fatalf("Sign: %v", err)
 	}

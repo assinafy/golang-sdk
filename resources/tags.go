@@ -15,12 +15,25 @@ import (
 type TagResource struct {
 	http      *internal.HTTPClient
 	accountID string
+	expand    string
 }
 
 // NewTagResource constructs a TagResource bound to the given HTTPClient and
 // default account ID.
 func NewTagResource(httpClient *internal.HTTPClient, accountID string) *TagResource {
 	return &TagResource{http: httpClient, accountID: accountID}
+}
+
+// WithExpand returns a copy requesting comma-separated tag usage fields:
+// in_use, documents_count, templates_count and default_for_templates_count.
+// The first two require visibility across every team.
+// GET /accounts/{account_id}/tags.
+// POST /accounts/{account_id}/tags.
+// PUT /accounts/{account_id}/tags/{tag_id}.
+func (r *TagResource) WithExpand(expand string) *TagResource {
+	tags := *r
+	tags.expand = expand
+	return &tags
 }
 
 // List returns workspace Tag payloads with the optional search term. It requires
@@ -30,7 +43,7 @@ func (r *TagResource) List(ctx context.Context, accountID, search string) ([]mod
 	accountID = resolveAccountID(accountID, r.accountID)
 
 	return fetchList[models.Tag](ctx, r.http.NewRequest(http.MethodGet, "/accounts/"+url.PathEscape(accountID)+"/tags").
-		WithQuery("search", search))
+		WithQuery("search", search).WithQuery("expand", r.expand))
 }
 
 // Create creates a new tag in the workspace. The API returns 409 Conflict when
@@ -42,7 +55,7 @@ func (r *TagResource) Create(ctx context.Context, accountID string, body *models
 	accountID = resolveAccountID(accountID, r.accountID)
 
 	path := "/accounts/" + url.PathEscape(accountID) + "/tags"
-	return fetch[models.Tag](ctx, r.http.NewRequest(http.MethodPost, path).WithBody(body))
+	return fetch[models.Tag](ctx, r.http.NewRequest(http.MethodPost, path).WithQuery("expand", r.expand).WithBody(body))
 }
 
 // Update updates a tag's name and/or color. Nil request fields are left
@@ -53,7 +66,7 @@ func (r *TagResource) Update(ctx context.Context, accountID, tagID string, body 
 	accountID = resolveAccountID(accountID, r.accountID)
 
 	path := "/accounts/" + url.PathEscape(accountID) + "/tags/" + url.PathEscape(tagID)
-	return fetch[models.Tag](ctx, r.http.NewRequest(http.MethodPut, path).WithBody(body))
+	return fetch[models.Tag](ctx, r.http.NewRequest(http.MethodPut, path).WithQuery("expand", r.expand).WithBody(body))
 }
 
 // Delete deletes a tag; pass force=true to request detachment from associated

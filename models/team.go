@@ -2,6 +2,8 @@ package models
 
 // Team controls who sees a workspace's documents and envelopes.
 type Team struct {
+	// Resource identifies the API resource in single-resource responses.
+	Resource string `json:"resource,omitempty"`
 	// ID identifies the team in membership and filing operations.
 	ID string `json:"id"`
 	// Name is the team's display name.

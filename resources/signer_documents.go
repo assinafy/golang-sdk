@@ -209,6 +209,7 @@ func (r *SignerDocumentResource) RequestCertifiedCopy(ctx context.Context, signe
 // selects the PAdES artifact. Expired links return a 302 APIError without following
 // the redirect to the expired-link HTML page. Tokens must not be logged.
 // GET /signers/downloads/{token}.
+// GET /signers/downloads/{token}/pades.
 func (r *SignerDocumentResource) DownloadByToken(ctx context.Context, token string, pades bool) ([]byte, error) {
 	path := "/signers/downloads/" + url.PathEscape(token)
 	if pades {

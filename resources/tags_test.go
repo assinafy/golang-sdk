@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"testing"
 
+	"github.com/assinafy/golang-sdk/v2/internal"
 	"github.com/assinafy/golang-sdk/v2/models"
 )
 
@@ -78,4 +80,34 @@ func TestTagsDeleteSendsForce(t *testing.T) {
 	if !result.Deleted {
 		t.Errorf("result = %+v", result)
 	}
+}
+
+func TestTagExpansions(t *testing.T) {
+	const expand = "in_use,documents_count,templates_count,default_for_templates_count"
+	const item = `{"id":"t","name":"Agreements","in_use":true,"documents_count":0,"templates_count":2,"default_for_templates_count":1}`
+	tag := models.Tag{ID: "t", Name: "Agreements", InUse: new(true), DocumentsCount: new(0), TemplatesCount: new(2), DefaultForTemplatesCount: new(1)}
+	query := url.Values{"expand": {expand}}
+	body := map[string]string{"name": tag.Name}
+	runWireCases(t, []wireCase{
+		{name: "expanded list", method: http.MethodGet, path: "/accounts/a/tags", authenticated: true,
+			query: url.Values{"search": {"Agree"}, "expand": {expand}}, response: `{"status":200,"data":[` + item + `]}`, want: []models.Tag{tag},
+			call: func(h *internal.HTTPClient) (any, error) {
+				base := NewTagResource(h, "a")
+				r := base.WithExpand(expand)
+				if base.expand != "" {
+					t.Error("changed shared tag client")
+				}
+				return r.List(t.Context(), "", "Agree")
+			}},
+		{name: "expanded create", method: http.MethodPost, path: "/accounts/a/tags", authenticated: true,
+			query: query, jsonBody: body, response: `{"status":200,"data":` + item + `}`, want: &tag,
+			call: func(h *internal.HTTPClient) (any, error) {
+				return NewTagResource(h, "a").WithExpand(expand).Create(t.Context(), "", &models.CreateTagRequest{Name: tag.Name})
+			}},
+		{name: "expanded update", method: http.MethodPut, path: "/accounts/a/tags/t", authenticated: true,
+			query: query, jsonBody: body, response: `{"status":200,"data":` + item + `}`, want: &tag,
+			call: func(h *internal.HTTPClient) (any, error) {
+				return NewTagResource(h, "a").WithExpand(expand).Update(t.Context(), "", "t", &models.UpdateTagRequest{Name: &tag.Name})
+			}},
+	})
 }

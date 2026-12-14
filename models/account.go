@@ -172,6 +172,8 @@ type Feature struct {
 // AccountIdentity describes the workspace's legal identity. Before the first
 // save, all values including the fields inside Address are null.
 type AccountIdentity struct {
+	// Resource identifies the API resource in single-resource responses.
+	Resource string `json:"resource,omitempty"`
 	// ID identifies the saved identity.
 	ID *string `json:"id"`
 	// TaxpayerID is a CPF or CNPJ.

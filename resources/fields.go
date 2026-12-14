@@ -92,8 +92,8 @@ func (r *FieldResource) Delete(ctx context.Context, accountID, fieldID string) e
 //
 // POST /accounts/{account_id}/fields/{field_id}/validate.
 //
-// Deprecated: the API contract authenticates this operation with an API key or
-// bearer token only; use ValidateAuthenticated.
+// Choices are checked against the options offered to the signer. For workspace
+// validation against the current definition, use ValidateAuthenticated.
 func (r *FieldResource) Validate(ctx context.Context, accountID, fieldID, signerAccessCode string, body *models.ValidateFieldRequest) (*models.FieldValidationResult, error) {
 	return fetch[models.FieldValidationResult](ctx, r.validateRequest(accountID, fieldID, body).WithSignerAccessCode(signerAccessCode))
 }
@@ -126,8 +126,8 @@ func (r *FieldResource) validateRequest(accountID, fieldID string, body *models.
 //
 // POST /accounts/{account_id}/fields/validate-multiple.
 //
-// Deprecated: the API contract authenticates this operation with an API key or
-// bearer token only; use ValidateMultipleAuthenticated.
+// Choices are checked against the options offered to the signer. For workspace
+// validation against the current definition, use ValidateMultipleAuthenticated.
 func (r *FieldResource) ValidateMultiple(ctx context.Context, accountID, signerAccessCode string, body []models.ValidateMultipleFieldsRequest) ([]models.FieldValidationResult, error) {
 	return fetchList[models.FieldValidationResult](ctx, r.validateMultipleRequest(accountID, body).WithSignerAccessCode(signerAccessCode))
 }

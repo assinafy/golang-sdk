@@ -20,6 +20,8 @@ type User struct {
 	GovernmentID string `json:"government_id,omitempty"`
 	// IsEmailVerified reports whether the account email has been verified.
 	IsEmailVerified bool `json:"is_email_verified"`
+	// IsMFAEnabled reports whether the user has enabled multi-factor authentication.
+	IsMFAEnabled bool `json:"is_mfa_enabled"`
 	// HasAcceptedTerms reports whether the user accepted Assinafy's terms.
 	HasAcceptedTerms bool `json:"has_accepted_terms"`
 	// IsPasswordSet reports whether the webhook subject has a password configured.

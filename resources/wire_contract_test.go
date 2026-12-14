@@ -496,12 +496,12 @@ func TestAdditionalMethodWireContracts(t *testing.T) {
 		},
 		{
 			name: "field create", method: http.MethodPost, path: "/accounts/acc%2F1/fields", authenticated: true,
-			jsonBody: models.CreateFieldDefinitionRequest{Type: "text", Name: "Reference"},
-			response: `{"status":200,"data":{"id":"field-1","name":"Reference","type":"text"}}`,
+			jsonBody: map[string]any{"type": "choice", "name": "Reference", "choices": []string{"A", "B"}, "display": "radio"},
+			response: `{"status":200,"data":{"id":"field-1","name":"Reference","type":"choice","choices":["A","B"],"display":"radio"}}`,
 			call: func(h *internal.HTTPClient) (any, error) {
-				return NewFieldResource(h, "acc/1").Create(ctx, "", &models.CreateFieldDefinitionRequest{Type: "text", Name: "Reference"})
+				return NewFieldResource(h, "acc/1").Create(ctx, "", &models.CreateFieldDefinitionRequest{Type: "choice", Choices: &[]string{"A", "B"}, Display: models.NullableValue("radio"), Name: "Reference"})
 			},
-			want: &models.FieldDefinition{ID: "field-1", Name: "Reference", Type: "text"},
+			want: &models.FieldDefinition{ID: "field-1", Name: "Reference", Type: "choice", Choices: &[]string{"A", "B"}, Display: "radio"},
 		},
 		{
 			name: "field get", method: http.MethodGet, path: "/accounts/acc%2F1/fields/field%2F1", authenticated: true,
@@ -513,12 +513,12 @@ func TestAdditionalMethodWireContracts(t *testing.T) {
 		},
 		{
 			name: "field update", method: http.MethodPut, path: "/accounts/acc%2F1/fields/field%2F1", authenticated: true,
-			jsonBody: models.UpdateFieldDefinitionRequest{Name: &fieldName},
-			response: `{"status":200,"data":{"id":"field/1","name":"Reference","type":"text"}}`,
+			jsonBody: map[string]any{"name": fieldName, "choices": []string{"A", "C"}, "display": nil, "is_required": false},
+			response: `{"status":200,"data":{"id":"field/1","name":"Reference","type":"choice","choices":["A","C"],"display":"menu"}}`,
 			call: func(h *internal.HTTPClient) (any, error) {
-				return NewFieldResource(h, "acc/1").Update(ctx, "", "field/1", &models.UpdateFieldDefinitionRequest{Name: &fieldName})
+				return NewFieldResource(h, "acc/1").Update(ctx, "", "field/1", &models.UpdateFieldDefinitionRequest{Name: &fieldName, Choices: &[]string{"A", "C"}, Display: &models.Nullable[string]{}, IsRequired: new(false)})
 			},
-			want: &models.FieldDefinition{ID: "field/1", Name: "Reference", Type: "text"},
+			want: &models.FieldDefinition{ID: "field/1", Name: "Reference", Type: "choice", Choices: &[]string{"A", "C"}, Display: "menu"},
 		},
 		{
 			name: "field delete", method: http.MethodDelete, path: "/accounts/acc%2F1/fields/field%2F1", authenticated: true,
@@ -528,7 +528,7 @@ func TestAdditionalMethodWireContracts(t *testing.T) {
 			},
 		},
 		{
-			name: "field legacy validate", method: http.MethodPost, path: "/accounts/acc%2F1/fields/field%2F1/validate",
+			name: "field signer validate", method: http.MethodPost, path: "/accounts/acc%2F1/fields/field%2F1/validate",
 			query:    url.Values{"signer-access-code": {"sign-code"}},
 			jsonBody: models.ValidateFieldRequest{Value: "ABC"},
 			response: `{"status":200,"data":{"type":"text","success":true,"error_message":""}}`,
@@ -538,7 +538,7 @@ func TestAdditionalMethodWireContracts(t *testing.T) {
 			want: &models.FieldValidationResult{Type: "text", Success: true},
 		},
 		{
-			name: "field legacy validate multiple", method: http.MethodPost, path: "/accounts/acc%2F1/fields/validate-multiple",
+			name: "field signer validate multiple", method: http.MethodPost, path: "/accounts/acc%2F1/fields/validate-multiple",
 			query:    url.Values{"signer-access-code": {"sign-code"}},
 			jsonBody: []models.ValidateMultipleFieldsRequest{{FieldID: "field-1", Value: "ABC"}},
 			response: `{"status":200,"data":[{"field_id":"field-1","type":"text","success":true,"error_message":""}]}`,
