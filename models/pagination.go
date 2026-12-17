@@ -42,22 +42,20 @@ type ListParams struct {
 	// Method is an optional assignment-method filter such as "virtual" or "collect".
 	Method string
 	// Tags filters by tag ID with AND semantics (a record must carry all of
-	// them). Sent as a comma-separated list. It is documented for documents;
-	// templates accept it as a compatibility extension. It is ignored elsewhere.
+	// them). Sent as a comma-separated list. Applies to documents and templates.
 	Tags []string
 }
 
 // SetDefaults normalises Page/PerPage and clamps PerPage to the API maximum.
 func (p *ListParams) SetDefaults() {
-	if p.Page <= 0 {
-		p.Page = defaultPage
+	p.Page, p.PerPage = paginationDefaults(p.Page, p.PerPage)
+}
+
+func paginationDefaults(page, perPage int) (int, int) {
+	if perPage <= 0 {
+		perPage = defaultPerPage
 	}
-	if p.PerPage <= 0 {
-		p.PerPage = defaultPerPage
-	}
-	if p.PerPage > maxPerPage {
-		p.PerPage = maxPerPage
-	}
+	return max(page, defaultPage), min(perPage, maxPerPage)
 }
 
 // PaginatedResult bundles a list response with its pagination metadata.

@@ -2,8 +2,6 @@ package resources
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"net/http"
 
 	"github.com/assinafy/golang-sdk/v2/internal"
@@ -24,26 +22,29 @@ func NewUserResource(httpClient *internal.HTTPClient) *UserResource {
 // GetSelf returns the authenticated user's User profile payload.
 // GET /users/self.
 func (r *UserResource) GetSelf(ctx context.Context) (*models.User, error) {
-	var raw json.RawMessage
-	if _, err := r.http.NewRequest(http.MethodGet, "/users/self").Execute(ctx, &raw); err != nil {
+	profile, err := r.GetSelfWithAccounts(ctx)
+	if err != nil {
 		return nil, err
 	}
-	// The API answers {user, accounts}; a bare User is accepted too, as the
-	// published schema declares it. Only the User profile is returned.
-	var session struct {
-		User *models.User `json:"user"`
+	return &profile.User, nil
+}
+
+// GetSelfWithAccounts returns the current user and their workspaces using
+// an API key or user token. A bare profile has no workspace list.
+// GET /users/self.
+func (r *UserResource) GetSelfWithAccounts(ctx context.Context) (*models.UserWithAccounts, error) {
+	var result struct {
+		models.User                  // Some responses contain the profile directly.
+		Profile     *models.User     `json:"user"`
+		Accounts    []models.Account `json:"accounts"`
 	}
-	if err := json.Unmarshal(raw, &session); err != nil {
-		return nil, fmt.Errorf("assinafy: decode users/self response: %w", err)
+	if _, err := r.http.NewRequest(http.MethodGet, "/users/self").Execute(ctx, &result); err != nil {
+		return nil, err
 	}
-	if session.User != nil {
-		return session.User, nil
+	if result.Profile != nil {
+		result.User = *result.Profile
 	}
-	var out models.User
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return nil, fmt.Errorf("assinafy: decode users/self response: %w", err)
-	}
-	return &out, nil
+	return &models.UserWithAccounts{User: result.User, Accounts: result.Accounts}, nil
 }
 
 // Stats returns DocumentStatsRow payloads summed across the authenticated user's

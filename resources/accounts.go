@@ -130,18 +130,28 @@ func (r *AccountResource) DownloadLogo(ctx context.Context, accountID string) ([
 	return r.http.Download(ctx, "/accounts/"+url.PathEscape(accountID)+"/logo", nil)
 }
 
-// UploadLogo sends fileContent as the multipart "file" part and returns an
-// envelope-only success. It requires client authentication; an empty accountID
-// uses the default. An existing logo is replaced.
+// UploadLogo replaces the logo using an API key or user token.
+// Use UploadLogoAndGet to retain the uploaded file's metadata.
 // POST /accounts/{account_id}/logo.
 func (r *AccountResource) UploadLogo(ctx context.Context, accountID string, fileContent []byte, fileName string) error {
-	accountID = resolveAccountID(accountID, r.accountID)
-	path := "/accounts/" + url.PathEscape(accountID) + "/logo"
-	_, err := r.http.UploadMultipart(ctx, path, fileName, fileContent, nil, nil)
+	_, err := r.UploadLogoAndGet(ctx, accountID, fileContent, fileName)
 	return err
 }
 
-// DeleteLogo removes the account logo and returns an envelope-only success. It
+// UploadLogoAndGet sends the multipart file using an API key or user
+// token and returns the stored logo's type, version and modification time.
+// POST /accounts/{account_id}/logo.
+func (r *AccountResource) UploadLogoAndGet(ctx context.Context, accountID string, fileContent []byte, fileName string) (*models.AccountLogo, error) {
+	accountID = resolveAccountID(accountID, r.accountID)
+	path := "/accounts/" + url.PathEscape(accountID) + "/logo"
+	var logo models.AccountLogo
+	if _, err := r.http.UploadMultipart(ctx, path, fileName, fileContent, nil, &logo); err != nil {
+		return nil, err
+	}
+	return &logo, nil
+}
+
+// DeleteLogo removes the account logo and discards the empty array. It
 // requires client authentication; an empty accountID uses the default.
 // DELETE /accounts/{account_id}/logo.
 func (r *AccountResource) DeleteLogo(ctx context.Context, accountID string) error {

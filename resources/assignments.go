@@ -171,7 +171,7 @@ func (r *AssignmentResource) ResetExpirationWithRequest(ctx context.Context, doc
 // and initial images. Use SignAndGet to retain the signer-facing response.
 // POST /documents/{document_id}/assignments/{assignment_id}.
 func (r *AssignmentResource) Sign(ctx context.Context, documentID, assignmentID, signerAccessCode string, items []models.SignDocumentItem) error {
-	return r.sign(ctx, documentID, assignmentID, signerAccessCode, items, nil)
+	return r.sign(ctx, documentID, assignmentID, signerAccessCode, items, models.SignOptions{}, nil)
 }
 
 // SignAndGet signs using only signerAccessCode and returns the signer-facing
@@ -181,19 +181,24 @@ func (r *AssignmentResource) Sign(ctx context.Context, documentID, assignmentID,
 // Repeating a completed signature returns the current assignment without changes.
 // POST /documents/{document_id}/assignments/{assignment_id}.
 func (r *AssignmentResource) SignAndGet(ctx context.Context, documentID, assignmentID, signerAccessCode string, items []models.SignDocumentItem) (*models.Assignment, error) {
+	return r.SignWithOptions(ctx, documentID, assignmentID, signerAccessCode, items, models.SignOptions{})
+}
+
+// SignWithOptions signs with the signer code and returns the signer-facing
+// assignment. Set ScrolledToEnd only after the signer reaches the document end.
+// POST /documents/{document_id}/assignments/{assignment_id}.
+func (r *AssignmentResource) SignWithOptions(ctx context.Context, documentID, assignmentID, signerAccessCode string, items []models.SignDocumentItem, opts models.SignOptions) (*models.Assignment, error) {
 	var out models.Assignment
-	if err := r.sign(ctx, documentID, assignmentID, signerAccessCode, items, &out); err != nil {
+	if err := r.sign(ctx, documentID, assignmentID, signerAccessCode, items, opts, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
-func (r *AssignmentResource) sign(ctx context.Context, documentID, assignmentID, signerAccessCode string, items []models.SignDocumentItem, out any) error {
+func (r *AssignmentResource) sign(ctx context.Context, documentID, assignmentID, signerAccessCode string, items []models.SignDocumentItem, opts models.SignOptions, out any) error {
 	path := "/documents/" + url.PathEscape(documentID) + "/assignments/" + url.PathEscape(assignmentID)
-	_, err := r.http.NewRequest(http.MethodPost, path).
-		WithSignerAccessCode(signerAccessCode).
-		WithBody(nonNil(items)).
-		Execute(ctx, out)
+	req := signingRequest(r.http, http.MethodPost, path, signerAccessCode, opts)
+	_, err := req.WithBody(nonNil(items)).Execute(ctx, out)
 	return err
 }
 
@@ -271,7 +276,7 @@ func (r *AssignmentResource) GetSigningInfoWithTerms(ctx context.Context, signer
 }
 
 // GetSigningInfoWithParams uses only the signer access code to open a document,
-// optionally selecting another document in its envelope and including its envelope.
+// optionally selecting an envelope document and expanding envelope or require_scroll_to_end.
 // GET /sign.
 func (r *AssignmentResource) GetSigningInfoWithParams(ctx context.Context, signerAccessCode string, params *models.SigningDocumentParams) (*models.Document, error) {
 	req := r.http.NewRequest(http.MethodGet, "/sign").WithSignerAccessCode(signerAccessCode)
@@ -284,7 +289,7 @@ func (r *AssignmentResource) GetSigningInfoWithParams(ctx context.Context, signe
 	return fetch[models.Document](ctx, req)
 }
 
-// SignerCapacities returns each assignment signer's capacity in document order,
+// SignerCapacities returns one row per capacity in document order,
 // or an empty list before assignment. Uses workspace credentials or OAuth
 // documents:read; signer access codes are not accepted.
 // GET /documents/{document_id}/signer-capacities.

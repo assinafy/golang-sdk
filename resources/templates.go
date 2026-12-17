@@ -10,7 +10,7 @@ import (
 	"github.com/assinafy/golang-sdk/v2/models"
 )
 
-// TemplateResource exposes authenticated account-template read endpoints. Its
+// TemplateResource exposes authenticated workspace template operations. Its
 // methods follow the package-level account-selection and error contract.
 type TemplateResource struct {
 	http      *internal.HTTPClient
@@ -48,6 +48,19 @@ func (r *TemplateResource) List(ctx context.Context, accountID string, params *m
 func (r *TemplateResource) Get(ctx context.Context, accountID, templateID string) (*models.Template, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
 
-	path := "/accounts/" + url.PathEscape(accountID) + "/templates/" + url.PathEscape(templateID)
-	return fetch[models.Template](ctx, r.http.NewRequest(http.MethodGet, path))
+	return fetch[models.Template](ctx, r.http.NewRequest(http.MethodGet, templatePath(accountID, templateID)))
+}
+
+// SetTeam returns the updated template. Owners may pass nil for workspace
+// visibility. Creators can file it in a team they belong to. OAuth requires
+// templates:write. Only future documents inherit the new team.
+// PUT /accounts/{account_id}/templates/{template_id}/team.
+func (r *TemplateResource) SetTeam(ctx context.Context, accountID, templateID string, teamID *string) (*models.Template, error) {
+	accountID = resolveAccountID(accountID, r.accountID)
+	path := templatePath(accountID, templateID) + "/team"
+	return fetch[models.Template](ctx, r.http.NewRequest(http.MethodPut, path).WithBody(map[string]*string{"team_id": teamID}))
+}
+
+func templatePath(accountID, templateID string) string {
+	return "/accounts/" + url.PathEscape(accountID) + "/templates/" + url.PathEscape(templateID)
 }

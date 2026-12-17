@@ -153,7 +153,9 @@ type CompleteCertificateSignatureResult struct {
 	SignerName string `json:"signerName"`
 }
 
-// SignerReference identifies a signer inside a CreateAssignmentRequest.
+// SignerReference identifies an assignment participant. For two capacities,
+// repeat the exact ID with distinct, explicit SignAs values and identical
+// verification, notifications, step and embedding. The signer signs once.
 type SignerReference struct {
 	// ID is the required existing signer identifier.
 	ID string `json:"id"`

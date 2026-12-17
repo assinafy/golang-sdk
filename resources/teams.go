@@ -60,7 +60,7 @@ func (r *TeamResource) Delete(ctx context.Context, accountID, teamID string, des
 	return result.Deleted, err
 }
 
-// Move transfers all documents and envelopes and returns their counts.
+// Move transfers all documents, envelopes and templates and returns their counts.
 // Requires owner authentication (OAuth teams:write). A nil destination makes
 // the contents visible to the whole workspace. Scheduled sends keep their time.
 // PUT /accounts/{account_id}/teams/{team_id}/move.

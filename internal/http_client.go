@@ -251,8 +251,10 @@ func (r *Request) WithRawBody(body []byte) *Request {
 
 // Response carries the parsed result and surrounding HTTP metadata.
 type Response struct {
+	// StatusCode is the HTTP status, independent of the JSON envelope status.
 	StatusCode int
-	Headers    http.Header
+	// Headers include pagination and rate-limit metadata.
+	Headers http.Header
 }
 
 // Execute runs the request and decodes the response data envelope into result.
@@ -498,7 +500,10 @@ type redactedError struct {
 	message string
 }
 
+// Error returns a message with credential-bearing URL components removed.
 func (e *redactedError) Error() string { return e.message }
+
+// Unwrap preserves the cause for errors.Is and errors.As.
 func (e *redactedError) Unwrap() error { return e.cause }
 
 func validatePath(path string) error {
@@ -525,14 +530,22 @@ func validatePath(path string) error {
 // envelope mirrors the shared response wrapper documented at
 // https://api.assinafy.com.br/v1/docs.
 type envelope struct {
-	Status          json.RawMessage                 `json:"status"`
-	Message         string                          `json:"message"`
-	Code            string                          `json:"code"`
-	TotalCredits    *float64                        `json:"total_credits"`
-	MaxTotalCredits *float64                        `json:"max_total_credits"`
-	Errors          []sdkerrors.FieldError          `json:"errors"`
-	Data            json.RawMessage                 `json:"data"`
-	Restrictions    []sdkerrors.DeletionRestriction `json:"restrictions"`
+	// Status holds the numeric API status or a resource-specific value.
+	Status json.RawMessage `json:"status"`
+	// Message describes the outcome in the selected language.
+	Message string `json:"message"`
+	// Code identifies the API error independently of language.
+	Code string `json:"code"`
+	// TotalCredits is the quoted amount on a credit ceiling refusal.
+	TotalCredits *float64 `json:"total_credits"`
+	// MaxTotalCredits is the submitted ceiling, including an explicit zero.
+	MaxTotalCredits *float64 `json:"max_total_credits"`
+	// Errors contains field-level validation failures.
+	Errors []sdkerrors.FieldError `json:"errors"`
+	// Data holds the operation payload for the caller’s result type.
+	Data json.RawMessage `json:"data"`
+	// Restrictions lists reasons a workspace cannot be deleted.
+	Restrictions []sdkerrors.DeletionRestriction `json:"restrictions"`
 }
 
 func parseResponse(resp *http.Response, result any) (*Response, error) {

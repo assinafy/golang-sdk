@@ -40,6 +40,14 @@ func nonNil[T any](values []T) []T {
 	return values
 }
 
+func signingRequest(client *internal.HTTPClient, method, path, code string, opts models.SignOptions) *internal.Request {
+	req := client.NewRequest(method, path).WithSignerAccessCode(code)
+	if opts.ScrolledToEnd {
+		req.WithQuery("scrolled_to_end", "true")
+	}
+	return req
+}
+
 func requireVirtualDigitalCertificate(method models.AssignmentMethod, verificationMethod string) error {
 	if verificationMethod == models.VerificationMethodDigitalCertificate && method != "" && method != models.MethodVirtual {
 		return sdkerrors.ErrDigitalCertificateRequiresVirtual

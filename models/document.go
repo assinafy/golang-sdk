@@ -78,6 +78,8 @@ type Document struct {
 	EnvelopeID *string `json:"envelope_id,omitempty"`
 	// Envelope identifies the envelope when requested with expand=envelope.
 	Envelope *EnvelopeReference `json:"envelope,omitempty"`
+	// RequireScrollToEnd is present on open signer sessions with expand=require_scroll_to_end.
+	RequireScrollToEnd *bool `json:"require_scroll_to_end,omitempty"`
 	// IsSignerAccessClosed reports closure of the signer-access-code session.
 	IsSignerAccessClosed *bool `json:"is_signer_access_closed,omitempty"`
 	// CertifiedCopy describes whether the signer can request a certified copy.
@@ -169,7 +171,7 @@ type RenameDocumentRequest struct {
 // CreateDocumentFromTemplateOptions is the body for
 // POST /accounts/{id}/templates/{tid}/documents.
 type CreateDocumentFromTemplateOptions struct {
-	// TeamID files the generated document under this team when supplied.
+	// TeamID selects a team. For a team template, omit it or specify that same team.
 	TeamID string `json:"team_id,omitempty"`
 	// IdempotencyKey is sent as a header. Reuse it after an uncertain outcome to
 	// retrieve the same document; keys are scoped to the template and do not expire.
@@ -205,6 +207,8 @@ type TemplateEditorField struct {
 
 // TemplateSigner pairs a real signer with a template role.
 type TemplateSigner struct {
+	// SignAs sets the capacity for a signer role. Copy receivers ignore it.
+	SignAs SignerCapacity `json:"sign_as,omitempty"`
 	// Embedded enables iframe signing for this role; requires the Embed feature.
 	Embedded bool `json:"embedded,omitempty"`
 	// RoleID is the required template role identifier.

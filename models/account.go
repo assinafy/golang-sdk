@@ -32,6 +32,8 @@ type Account struct {
 	SecondaryColor *string `json:"secondary_color,omitempty"`
 	// NotificationSenderType is "User" or "Account" when returned.
 	NotificationSenderType NotificationSenderType `json:"notification_sender_type,omitempty"`
+	// RequireMFA applies to member logins in Assinafy's dashboard and apps.
+	RequireMFA bool `json:"require_mfa"`
 	// Roles lists the authenticated user's roles in this account.
 	Roles []string `json:"roles,omitempty"`
 	// IsDeleteAllowed reports whether the authenticated user may delete the account.
@@ -48,6 +50,16 @@ type Account struct {
 type AccountLimits struct {
 	// WebhookEndpoints is the maximum number of webhook endpoints (1 or 3).
 	WebhookEndpoints int `json:"webhook_endpoints"`
+}
+
+// AccountLogo identifies the stored logo after a multipart upload.
+type AccountLogo struct {
+	// MIMEType is the stored image format, or nil when unknown.
+	MIMEType *string `json:"mime_type"`
+	// Version identifies this revision of the file.
+	Version int64 `json:"version"`
+	// UpdatedAt is the last modification time when available.
+	UpdatedAt *Timestamp `json:"updated_at"`
 }
 
 // AccountTheme is the branding theme returned by GET /accounts/{id}/theme.
@@ -74,6 +86,8 @@ type CreateAccountRequest struct {
 // UpdateAccountRequest is the body for PUT /accounts/{account_id}. A nil field
 // leaves the corresponding attribute unchanged.
 type UpdateAccountRequest struct {
+	// RequireMFA sets the workspace login policy. Enabling it requires MFA on the owner.
+	RequireMFA *bool `json:"require_mfa,omitempty"`
 	// Name renames the account. Nil leaves the name unchanged.
 	Name *string `json:"name,omitempty"`
 	// NotificationSenderType switches the notification sender shown to signers.
@@ -98,6 +112,8 @@ type SigningFeatures struct {
 	WhatsappNotification bool `json:"WhatsappNotification"`
 	// VerificationBypass is retained for workspaces that return this entitlement.
 	VerificationBypass bool `json:"VerificationBypass"`
+	// Teams permits team management and filing content under a team.
+	Teams bool `json:"Teams"`
 	// Embed permits embedded signers, allowed origins and embed sessions.
 	Embed bool `json:"Embed"`
 }

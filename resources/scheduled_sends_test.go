@@ -22,8 +22,8 @@ func TestScheduledSendsWire(t *testing.T) {
 		name, method, path, body string
 		call                     func(*ScheduledSendResource) (*models.ScheduledSend, error)
 	}{
-		{"assignment", "POST", "/documents/doc%2F1/scheduled-sends", `{"method":"virtual","signers":[{"id":"signer","sign_as":"Witness"}],"max_total_credits":0,"expires_at":"2026-12-02T12:00:00Z","send_at":"2026-12-01T12:00:00Z"}`, func(r *ScheduledSendResource) (*models.ScheduledSend, error) {
-			return r.CreateAssignment(ctx, "doc/1", &models.ScheduleAssignmentRequest{CreateAssignmentRequest: models.CreateAssignmentRequest{Method: models.MethodVirtual, Signers: []models.SignerReference{{ID: "signer", SignAs: models.SignerCapacityWitness}}, MaxTotalCredits: &zero, ExpiresAt: &expiry}, SendAt: "2026-12-01T12:00:00Z"})
+		{"assignment", "POST", "/documents/doc%2F1/scheduled-sends", `{"method":"virtual","require_scroll_to_end":true,"signers":[{"id":"signer","sign_as":"Witness"}],"max_total_credits":0,"expires_at":"2026-12-02T12:00:00Z","send_at":"2026-12-01T12:00:00Z"}`, func(r *ScheduledSendResource) (*models.ScheduledSend, error) {
+			return r.CreateAssignment(ctx, "doc/1", &models.ScheduleAssignmentRequest{CreateAssignmentRequest: models.CreateAssignmentRequest{RequireScrollToEnd: true, Method: models.MethodVirtual, Signers: []models.SignerReference{{ID: "signer", SignAs: models.SignerCapacityWitness}}, MaxTotalCredits: &zero, ExpiresAt: &expiry}, SendAt: "2026-12-01T12:00:00Z"})
 		}},
 		{"envelope", "POST", "/accounts/default/scheduled-sends", `{"name":"Batch","signers":[{"id":"signer"}],"documents":[{"id":"doc","signer_ids":["signer"]}],"max_total_credits":0,"send_at":1796126400}`, func(r *ScheduledSendResource) (*models.ScheduledSend, error) {
 			return r.CreateEnvelope(ctx, "", &models.ScheduleEnvelopeRequest{CreateEnvelopeRequest: models.CreateEnvelopeRequest{Name: "Batch", Signers: []models.EnvelopeSigner{{ID: "signer"}}, Documents: []models.EnvelopeDocumentRequest{{ID: "doc", SignerIDs: []string{"signer"}}}, MaxTotalCredits: &zero, IdempotencyKey: "ignored"}, SendAt: int64(1796126400)})

@@ -29,7 +29,7 @@ func TestUserGetSelf(t *testing.T) {
 
 func TestUserGetSelfAcceptsSessionShape(t *testing.T) {
 	httpClient, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		writeJSONResponse(w, `{"status":200,"data":{"user":{"language":"en","is_mfa_enabled":true,"id":"u1","name":"Ada","email":"ada@example.test"},"accounts":[]}}`)
+		writeJSONResponse(w, `{"status":200,"data":{"user":{"language":"en","is_mfa_enabled":true,"id":"u1","name":"Ada","email":"ada@example.test"},"accounts":[{"id":"a","roles":["owner"],"require_mfa":true}]}}`)
 	})
 
 	user, err := NewUserResource(httpClient).GetSelf(context.Background())
@@ -38,6 +38,10 @@ func TestUserGetSelfAcceptsSessionShape(t *testing.T) {
 	}
 	if user.ID != "u1" || user.Email != "ada@example.test" || !user.IsMFAEnabled || user.Language == nil || *user.Language != "en" {
 		t.Errorf("user = %+v", user)
+	}
+	profile, err := NewUserResource(httpClient).GetSelfWithAccounts(t.Context())
+	if err != nil || profile.User.ID != "u1" || len(profile.Accounts) != 1 || profile.Accounts[0].ID != "a" || !profile.Accounts[0].RequireMFA || !reflect.DeepEqual(profile.Accounts[0].Roles, []string{"owner"}) {
+		t.Fatalf("profile = %+v, error = %v", profile, err)
 	}
 }
 

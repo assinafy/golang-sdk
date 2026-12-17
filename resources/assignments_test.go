@@ -14,6 +14,39 @@ import (
 	"github.com/assinafy/golang-sdk/v2/models"
 )
 
+func TestDualCapacityEstimate(t *testing.T) {
+	h, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/documents/d/assignments/estimate-cost" || r.Header.Get("X-Api-Key") != "key" {
+			t.Errorf("request = %s %s", r.Method, r.URL)
+		}
+		checkJSONContract(t, w, r, map[string]any{
+			"method": "collect",
+			"signers": []map[string]any{
+				{"id": "s", "sign_as": "Sign", "step": 1, "embedded": true},
+				{"id": "s", "sign_as": "Witness", "step": 1, "embedded": true},
+			},
+			"entries": []any{map[string]any{"page_id": "p", "fields": []map[string]string{
+				{"signer_id": "s", "field_id": "f1", "sign_as": "Sign"},
+				{"signer_id": "s", "field_id": "f2", "sign_as": "Witness"},
+			}}},
+		})
+		writeJSONResponse(w, `{"status":200,"data":{"documents":1,"has_sufficient_resources":true}}`)
+	})
+	first := models.EstimateAssignmentCostSigner{ID: "s", SignAs: models.SignerCapacitySign, Step: new(1), Embedded: true}
+	second := first
+	second.SignAs = models.SignerCapacityWitness
+	got, err := NewAssignmentResource(h).EstimateCostWithRequest(t.Context(), "d", &models.EstimateAssignmentCostRequest{
+		Method: models.MethodCollect, Signers: []models.EstimateAssignmentCostSigner{first, second},
+		Entries: []any{models.AssignmentEntry{PageID: "p", Fields: []models.AssignmentField{
+			{SignerID: "s", FieldID: "f1", SignAs: first.SignAs},
+			{SignerID: "s", FieldID: "f2", SignAs: second.SignAs},
+		}}},
+	})
+	if err != nil || !got.HasSufficientResources {
+		t.Fatalf("estimate = %+v, %v", got, err)
+	}
+}
+
 func TestAssignmentContractMethods(t *testing.T) {
 	t.Run("certificate estimate permits omitted method", func(t *testing.T) {
 		httpClient, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
@@ -303,7 +336,7 @@ func TestSignAndGet(t *testing.T) {
 	for _, status := range []int{200, 400} {
 		h, _ := newTestClient(t, func(w http.ResponseWriter, req *http.Request) {
 			assertNoClientAuth(t, req)
-			if req.Method != http.MethodPost || req.URL.EscapedPath() != "/documents/doc%2F1/assignments/assignment%2F1" || req.URL.Query().Get("signer-access-code") != "code" {
+			if req.Method != http.MethodPost || req.URL.EscapedPath() != "/documents/doc%2F1/assignments/assignment%2F1" || req.URL.Query().Has("scrolled_to_end") || req.URL.Query().Get("signer-access-code") != "code" {
 				t.Errorf("request = %s %s", req.Method, req.URL)
 			}
 			if got := decodeContractBody(t, req); !reflect.DeepEqual(got, []any{}) {

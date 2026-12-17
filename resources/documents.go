@@ -287,7 +287,7 @@ func (r *DocumentResource) CreateFromTemplate(ctx context.Context, accountID, te
 		body.Signers = nonNil(signers)
 	}
 
-	path := "/accounts/" + url.PathEscape(accountID) + "/templates/" + url.PathEscape(templateID) + "/documents"
+	path := templatePath(accountID, templateID) + "/documents"
 	req := r.http.NewRequest(http.MethodPost, path).WithBody(body)
 	if body.IdempotencyKey != "" {
 		req.WithHeader("Idempotency-Key", body.IdempotencyKey)
@@ -309,13 +309,15 @@ func (r *DocumentResource) EstimateCostFromTemplate(ctx context.Context, account
 	}
 
 	type estimateSigner struct {
-		RoleID              string   `json:"role_id"`
-		VerificationMethod  string   `json:"verification_method,omitempty"`
-		NotificationMethods []string `json:"notification_methods,omitempty"`
+		SignAs              models.SignerCapacity `json:"sign_as,omitempty"`
+		RoleID              string                `json:"role_id"`
+		VerificationMethod  string                `json:"verification_method,omitempty"`
+		NotificationMethods []string              `json:"notification_methods,omitempty"`
 	}
 	estimateSigners := make([]estimateSigner, len(signers))
 	for i, signer := range signers {
 		estimateSigners[i] = estimateSigner{
+			SignAs:              signer.SignAs,
 			RoleID:              signer.RoleID,
 			VerificationMethod:  signer.VerificationMethod,
 			NotificationMethods: signer.NotificationMethods,
@@ -323,7 +325,7 @@ func (r *DocumentResource) EstimateCostFromTemplate(ctx context.Context, account
 	}
 
 	body := map[string]any{"signers": estimateSigners}
-	path := "/accounts/" + url.PathEscape(accountID) + "/templates/" + url.PathEscape(templateID) + "/documents/estimate-cost"
+	path := templatePath(accountID, templateID) + "/documents/estimate-cost"
 	return fetch[models.CostEstimate](ctx, r.http.NewRequest(http.MethodPost, path).WithBody(body))
 }
 

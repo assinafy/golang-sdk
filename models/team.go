@@ -1,6 +1,6 @@
 package models
 
-// Team controls who sees a workspace's documents and envelopes.
+// Team controls who sees a workspace's documents, envelopes and templates.
 type Team struct {
 	// Resource identifies the API resource in single-resource responses.
 	Resource string `json:"resource,omitempty"`
@@ -36,6 +36,8 @@ type UpdateTeamRequest struct {
 
 // TeamMoveResult counts the resources transferred by Teams.Move.
 type TeamMoveResult struct {
+	// Templates counts moved templates.
+	Templates int `json:"templates"`
 	// Documents counts moved documents.
 	Documents int `json:"documents"`
 	// Envelopes counts moved envelopes.

@@ -1,8 +1,15 @@
 package models
 
+// UserWithAccounts contains the current user and workspace memberships.
+type UserWithAccounts struct {
+	// User is the authenticated profile.
+	User User `json:"user"`
+	// Accounts includes roles and the login policy for each workspace.
+	Accounts []Account `json:"accounts"`
+}
+
 // User describes an account holder. Users.GetSelf returns it, and it appears as
-// the subject of some webhook events. Not every field is populated in every
-// context: is_password_set, for example, is emitted for webhook subjects only.
+// the subject of some webhook events. Fields vary by context.
 type User struct {
 	// Language is the preferred message, email and push language (pt-BR or en), or nil until selected.
 	Language *string `json:"language"`
@@ -24,7 +31,7 @@ type User struct {
 	IsMFAEnabled bool `json:"is_mfa_enabled"`
 	// HasAcceptedTerms reports whether the user accepted Assinafy's terms.
 	HasAcceptedTerms bool `json:"has_accepted_terms"`
-	// IsPasswordSet reports whether the webhook subject has a password configured.
+	// IsPasswordSet reports whether the user has a password configured.
 	IsPasswordSet bool `json:"is_password_set,omitempty"`
 	// CreatedAt is the account creation date-time.
 	CreatedAt Timestamp `json:"created_at"`

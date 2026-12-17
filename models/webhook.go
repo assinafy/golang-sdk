@@ -173,15 +173,7 @@ type WebhookDispatchListParams struct {
 
 // SetDefaults normalises Page/PerPage and clamps PerPage to the API maximum.
 func (p *WebhookDispatchListParams) SetDefaults() {
-	if p.Page <= 0 {
-		p.Page = defaultPage
-	}
-	if p.PerPage <= 0 {
-		p.PerPage = defaultPerPage
-	}
-	if p.PerPage > maxPerPage {
-		p.PerPage = maxPerPage
-	}
+	p.Page, p.PerPage = paginationDefaults(p.Page, p.PerPage)
 }
 
 // WebhookEventType is one entry of GET /webhooks/event-types.

@@ -16,12 +16,19 @@ type DocumentGetParams struct {
 
 // SigningDocumentParams selects a signer-facing document and its expansions.
 type SigningDocumentParams struct {
-	// Expand accepts envelope to include its identifier and name.
+	// Expand accepts envelope and, on GET /sign, require_scroll_to_end, comma-separated.
 	Expand string
 	// DocumentID selects another document in the code's envelope on GET /sign.
 	DocumentID string
 	// HasAcceptedTerms records terms acceptance on GET /sign when supplied.
 	HasAcceptedTerms *bool
+}
+
+// SignOptions carries the signing page's declaration for one submission.
+type SignOptions struct {
+	// ScrolledToEnd may be true only after the signer reaches the end of
+	// every submitted document. False omits the declaration.
+	ScrolledToEnd bool
 }
 
 // CertifiedCopyStatus describes whether a signer can request another certified copy.

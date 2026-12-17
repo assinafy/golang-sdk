@@ -36,7 +36,7 @@ func TestTeamOperations(t *testing.T) {
 				return NewTeamResource(h, "a/1").Update(ctx, "", "t/1", &models.UpdateTeamRequest{Visibility: new("sender")})
 			}},
 		{name: "move to workspace", method: http.MethodPut, path: teamPath + "/move", authenticated: true,
-			jsonBody: map[string]any{"team_id": nil}, response: `{"status":200,"data":{"documents":3,"envelopes":1}}`, want: &models.TeamMoveResult{Documents: 3, Envelopes: 1},
+			jsonBody: map[string]any{"team_id": nil}, response: `{"status":200,"data":{"documents":3,"envelopes":1,"templates":2}}`, want: &models.TeamMoveResult{Documents: 3, Envelopes: 1, Templates: 2},
 			call: func(h *internal.HTTPClient) (any, error) { return NewTeamResource(h, "a/1").Move(ctx, "", "t/1", nil) }},
 		{name: "add members", method: http.MethodPost, path: teamPath + "/members", authenticated: true,
 			jsonBody: map[string][]string{"user_ids": {"u/1"}}, response: `{"status":200,"data":{"team":` + teamJSON + `,"credentials":[{"user_id":"u/1","api_key":true,"oauth_grants":[]}]}}`,

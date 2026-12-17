@@ -132,11 +132,8 @@ func (r *SignerResource) StartIdentityVerification(ctx context.Context, signerAc
 }
 
 // AcceptTerms authenticates with signerAccessCode and records terms acceptance.
-// It retains the legacy Signer result; the current contract has no data payload,
-// so the returned Signer can be zero-valued.
+// It returns the signer's full name, nullable email and acceptance flag.
 // PUT /signers/accept-terms.
-//
-// Deprecated: use AcceptTermsOnly for the current envelope-only response.
 func (r *SignerResource) AcceptTerms(ctx context.Context, signerAccessCode string) (*models.Signer, error) {
 	var out models.Signer
 	if err := r.acceptTerms(ctx, signerAccessCode, &out); err != nil {
@@ -146,7 +143,7 @@ func (r *SignerResource) AcceptTerms(ctx context.Context, signerAccessCode strin
 }
 
 // AcceptTermsOnly authenticates with signerAccessCode, records terms acceptance,
-// and returns the envelope-only response documented by the current API contract.
+// and discards the signer details.
 // PUT /signers/accept-terms.
 func (r *SignerResource) AcceptTermsOnly(ctx context.Context, signerAccessCode string) error {
 	return r.acceptTerms(ctx, signerAccessCode, nil)
@@ -171,7 +168,7 @@ func (r *SignerResource) acceptTerms(ctx context.Context, signerAccessCode strin
 }
 
 // VerifyOTP submits the one-time code sent to the signer by email or WhatsApp
-// and returns an envelope-only success. The signer credential is supplied as the
+// and discards the empty response array. The signer credential is supplied as the
 // signer-access-code query parameter; only the required verification-code
 // travels in the body: {"verification-code": string}.
 // POST /verify.
@@ -184,8 +181,8 @@ func (r *SignerResource) VerifyOTP(ctx context.Context, signerAccessCode, verifi
 	return err
 }
 
-// VerifyEmail submits the email or WhatsApp one-time code and returns an
-// envelope-only success.
+// VerifyEmail submits the email or WhatsApp one-time code and discards
+// the empty response array.
 // POST /verify.
 //
 // Deprecated: use VerifyOTP, which names both supported delivery channels.
@@ -194,7 +191,7 @@ func (r *SignerResource) VerifyEmail(ctx context.Context, signerAccessCode, veri
 }
 
 // ConfirmData authenticates with signerAccessCode, sends ConfirmSignerDataRequest,
-// updates the signing-session data, and accepts the envelope-only success.
+// updates the signing-session data, and discards the empty response array.
 // PUT /documents/{document_id}/signers/confirm-data.
 func (r *SignerResource) ConfirmData(ctx context.Context, documentID, signerAccessCode string, body *models.ConfirmSignerDataRequest) error {
 	return r.confirmData(ctx, documentID, signerAccessCode, body, nil)
@@ -234,7 +231,7 @@ func (r *SignerResource) confirmData(ctx context.Context, documentID, signerAcce
 
 // UploadSignature authenticates with signerAccessCode, sends raw PNG or JPEG bytes for
 // the requested signature type (for example, signature or initial), stores the
-// image on the signer, and returns an envelope-only success. Documents use the
+// image on the signer, and discards the empty response array. Documents use the
 // stored image when certificated, including documents already signed.
 // POST /signature.
 func (r *SignerResource) UploadSignature(ctx context.Context, signerAccessCode, signatureType string, image []byte) error {
@@ -256,7 +253,7 @@ func (r *SignerResource) UploadSignatureWithContentType(ctx context.Context, sig
 
 // UploadSignatureWithReuse uploads a PNG or JPEG signature/initial image and records
 // whether it may be reused in future signing processes. It authenticates with
-// signerAccessCode and returns an envelope-only success.
+// signerAccessCode and discards the empty response array.
 // POST /signature?type={type}&reuse={value}.
 func (r *SignerResource) UploadSignatureWithReuse(ctx context.Context, signerAccessCode, signatureType string, reuse bool, image []byte) error {
 	contentType, err := validateSignatureImage(image)
@@ -306,8 +303,15 @@ func (r *SignerResource) uploadSignature(ctx context.Context, signerAccessCode, 
 // for it, so its request and response shapes are not covered by the OpenAPI
 // description and may change without a version bump.
 func (r *SignerResource) StartCertificateSignature(ctx context.Context, signerAccessCode string) (*models.StartCertificateSignatureResult, error) {
-	return fetch[models.StartCertificateSignatureResult](ctx, r.http.NewRequest(http.MethodPost, "/signers/certificate/start").
-		WithSignerAccessCode(signerAccessCode))
+	return r.StartCertificateSignatureWithOptions(ctx, signerAccessCode, models.SignOptions{})
+}
+
+// StartCertificateSignatureWithOptions opens the handshake with the signer
+// code and scroll declaration and returns the Web PKI token. The request
+// schema is unpublished.
+// POST /signers/certificate/start.
+func (r *SignerResource) StartCertificateSignatureWithOptions(ctx context.Context, signerAccessCode string, opts models.SignOptions) (*models.StartCertificateSignatureResult, error) {
+	return fetch[models.StartCertificateSignatureResult](ctx, signingRequest(r.http, http.MethodPost, "/signers/certificate/start", signerAccessCode, opts))
 }
 
 // CompleteCertificateSignature finishes the ICP-Brasil handshake started by
@@ -321,9 +325,16 @@ func (r *SignerResource) StartCertificateSignature(ctx context.Context, signerAc
 // models.CompleteCertificateSignatureRequest.Extra to send any field a
 // deployment expects beyond the documented ones.
 func (r *SignerResource) CompleteCertificateSignature(ctx context.Context, signerAccessCode string, body *models.CompleteCertificateSignatureRequest) (*models.CompleteCertificateSignatureResult, error) {
-	return fetch[models.CompleteCertificateSignatureResult](ctx, r.http.NewRequest(http.MethodPost, "/signers/certificate/complete").
-		WithSignerAccessCode(signerAccessCode).
-		WithBody(body))
+	return r.CompleteCertificateSignatureWithOptions(ctx, signerAccessCode, body, models.SignOptions{})
+}
+
+// CompleteCertificateSignatureWithOptions submits the certificate signature
+// with the signer code and scroll declaration and returns the certificate name.
+// The request schema is unpublished.
+// POST /signers/certificate/complete.
+func (r *SignerResource) CompleteCertificateSignatureWithOptions(ctx context.Context, signerAccessCode string, body *models.CompleteCertificateSignatureRequest, opts models.SignOptions) (*models.CompleteCertificateSignatureResult, error) {
+	req := signingRequest(r.http, http.MethodPost, "/signers/certificate/complete", signerAccessCode, opts)
+	return fetch[models.CompleteCertificateSignatureResult](ctx, req.WithBody(body))
 }
 
 // DownloadSignature authenticates with signerAccessCode and returns raw bytes for

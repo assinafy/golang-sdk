@@ -42,12 +42,12 @@ func TestDocumentedOperationWireContracts(t *testing.T) {
 			name: "document estimate template cost", method: http.MethodPost,
 			path: "/accounts/acc%2F1/templates/template%2F1/documents/estimate-cost", authenticated: true,
 			body: map[string]any{"signers": []map[string]any{{
-				"role_id": "role-1", "verification_method": "Email", "notification_methods": []string{"Email"},
+				"role_id": "role-1", "sign_as": "Witness", "verification_method": "Email", "notification_methods": []string{"Email"},
 			}}},
 			response: `{"status":200,"data":{"documents":1,"credits":2}}`,
 			call: func(httpClient *internal.HTTPClient) error {
 				got, err := NewDocumentResource(httpClient, "acc/1").EstimateCostFromTemplate(ctx, "", "template/1", []models.TemplateSigner{{
-					RoleID: "role-1", ID: "not-valid-for-estimates", VerificationMethod: "Email",
+					RoleID: "role-1", SignAs: models.SignerCapacityWitness, ID: "not-valid-for-estimates", VerificationMethod: "Email",
 					NotificationMethods: []string{"Email"}, Step: &step,
 				}})
 				if err == nil && (got.Documents != 1 || got.Credits != 2) {
@@ -272,10 +272,11 @@ func TestAdditionalMethodWireContracts(t *testing.T) {
 	identityStatus := "Pending"
 	captureURL := "https://example.test/capture#t=bearer-link"
 	assignmentBody := models.CreateAssignmentRequest{
-		Method:          models.MethodVirtual,
-		Signers:         []models.SignerReference{{ID: "signer-1"}},
-		CopyReceiverIDs: []string{"copy-1"},
-		Reminder:        models.ReminderDaily,
+		RequireScrollToEnd: true,
+		Method:             models.MethodVirtual,
+		Signers:            []models.SignerReference{{ID: "signer-1"}},
+		CopyReceiverIDs:    []string{"copy-1"},
+		Reminder:           models.ReminderDaily,
 	}
 	tests := []wireCase{
 		{
@@ -346,7 +347,7 @@ func TestAdditionalMethodWireContracts(t *testing.T) {
 			name: "assignment create", method: http.MethodPost, path: "/documents/doc%2F1/assignments", authenticated: true,
 			jsonBody: map[string]any{
 				"method": "virtual", "signers": []map[string]any{{"id": "signer-1"}},
-				"copy_receiver_ids": []string{"copy-1"}, "reminder": "daily",
+				"copy_receiver_ids": []string{"copy-1"}, "reminder": "daily", "require_scroll_to_end": true,
 			},
 			response: `{"status":200,"data":{"id":"assignment-1","method":"virtual"}}`,
 			call: func(h *internal.HTTPClient) (any, error) {

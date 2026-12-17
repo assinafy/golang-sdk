@@ -5,7 +5,7 @@
 [![CI](https://github.com/assinafy/golang-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/assinafy/golang-sdk/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/assinafy/golang-sdk/v2.svg)](https://pkg.go.dev/github.com/assinafy/golang-sdk/v2)
 
-Cliente Go, só com a biblioteca padrão, para as 159 operações de integração da [API Assinafy v1](https://api.assinafy.com.br/v1/docs),
+Cliente Go, só com a biblioteca padrão, para as 160 operações de integração da [API Assinafy v1](https://api.assinafy.com.br/v1/docs),
 autenticado por chave de API ou OAuth. Crie as credenciais no aplicativo.
 Requer Go 1.26+ e TLS 1.2+. Métodos, campos de requisição, respostas, autenticação e
 erros estão em [docs/API.md](docs/API.md).
@@ -18,7 +18,7 @@ go get github.com/assinafy/golang-sdk/v2
 
 `NewClient` aceita `APIKey`, `Token` ou `TokenSource`, nessa ordem de precedência.
 `AccountID` é a conta padrão e `Timeout` vale 30 segundos quando não informado.
-`BaseURL` usa produção; escolha `SandboxBaseURL` para testes. URLs externas precisam
+Use `SandboxBaseURL` no ambiente de testes. URLs externas precisam
 ser HTTPS; HTTP é aceito somente em loopback para testes locais.
 
 ```go
@@ -95,10 +95,13 @@ func main() {
 		&models.EstimateAssignmentCostRequest{
 			Method: models.MethodVirtual,
 			Signers: []models.EstimateAssignmentCostSigner{{
-				VerificationMethod: models.VerificationMethodEmail,
+				ID: signer.ID, VerificationMethod: models.VerificationMethodEmail,
 			}},
 		}))
-	if !estimate.HasSufficientResources { log.Fatal(estimate.Message) }
+	if !estimate.HasSufficientResources {
+		if estimate.Message != nil { log.Fatal(*estimate.Message) }
+		log.Fatal("Insufficient resources")
+	}
 
 	assignment := must(client.Assignments.Create(ctx, document.ID,
 		&models.CreateAssignmentRequest{
@@ -168,7 +171,17 @@ OpenAPI publicada. `Documents.GetAsSigner`, `DownloadAsSigner`, `ThumbnailAsSign
 `DownloadPageAsSigner` dão acesso às representações permitidas ao signatário. O SDK
 nunca mistura o código do signatário com credenciais da conta.
 
-Use `Reminder: models.ReminderDaily` ou `models.ReminderWeekly` na criação para
+Para exigir a rolagem até o fim, defina `RequireScrollToEnd: true` na solicitação
+de assinatura. Na página própria, use `GetSigningInfoWithParams` com
+`Expand: "require_scroll_to_end"`. Só depois de o signatário chegar ao fim, envie
+`models.SignOptions{ScrolledToEnd: true}` em `Assignments.SignWithOptions`.
+[Assinatura em lote e com certificado](docs/API.md#scroll-requirement).
+
+Para assinar em duas qualidades, repita o mesmo ID com valores distintos de
+`SignAs` na estimativa e na criação. Em `collect`, indique a qualidade em cada
+campo desse signatário. [Regras de cobrança](docs/API.md#one-contact-in-two-capacities).
+
+Em planos compatíveis, use `models.ReminderDaily` ou `models.ReminderWeekly` em `Reminder` para
 lembretes automáticos por e-mail. O signatário pode interrompê-los com
 `Signers.StopReminders`; lembretes manuais e avisos de prazo continuam ativos.
 
@@ -190,12 +203,17 @@ um documento pendente sem apagá-lo; veja a [referência](docs/API.md#scheduled-
 
 `client.Teams.List` usa `teams:read`. Proprietários gerenciam equipes e membros com
 `teams:write`. Para restringir o acesso desde o upload, passe `map[string]string{"team_id": teamID}`
-como metadados. Use `Documents.SetTeam` ou `Envelopes.SetTeam` para mover o conteúdo.
+como metadados. Confira `SigningFeatures.Teams` e use `Documents.SetTeam`,
+`Envelopes.SetTeam` ou `Templates.SetTeam` (`templates:write`). Mover um modelo
+altera a equipe apenas dos documentos gerados a partir daí.
 Se o proprietário enviar `nil`, todos na conta terão acesso. `Documents.DeleteIfUnassigned`
 só apaga documentos sem solicitação de assinatura, inclusive em envios simultâneos.
 
 `Accounts.GetIdentity` e `UpdateIdentity` usam a chave ou o token de usuário do
 proprietário. `Accounts.Usage` informa o tipo da assinatura, recursos e saldos.
+`Users.GetSelfWithAccounts` retorna o perfil e as contas com a política `RequireMFA`.
+`Accounts.Update` aceita `RequireMFA: new(true)` quando o proprietário já usa MFA.
+`Accounts.UploadLogoAndGet` retorna o tipo, a versão e a data da atualização.
 `AcceptLanguage` seleciona o idioma das respostas. Com o código de acesso,
 `Signers.SetLanguage` salva `pt-BR` ou `en` para a página de assinatura e os e-mails.
 
@@ -239,7 +257,7 @@ voltam como `[]byte` e devem ser gravados com permissões restritas.
 
 ## Referência e desenvolvimento
 
-- [docs/API.md](docs/API.md): 159 operações, payloads completos, paginação e binários.
+- [docs/API.md](docs/API.md): 160 operações, payloads completos, paginação e binários.
 - [Go Reference](https://pkg.go.dev/github.com/assinafy/golang-sdk/v2): todos os símbolos exportados.
 - [SECURITY.md](SECURITY.md): comunicação privada de vulnerabilidades.
 - Modelos, contratos, campos, templates, atividades e preferências estão na

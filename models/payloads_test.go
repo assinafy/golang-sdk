@@ -62,7 +62,7 @@ func TestFullResponsePayloadRoundTrips(t *testing.T) {
 
 	t.Run("template", func(t *testing.T) {
 		const fixture = `{
-			"resource":"template","id":"template_1","name":"Employment Agreement","document_name":"Agreement.pdf","message":"Please review","status":"ready",
+			"resource":"template","id":"template_1","team_id":null,"name":"Employment Agreement","document_name":"Agreement.pdf","message":"Please review","status":"ready",
 			"pages":[{"id":"page_1","number":1,"height":1754,"width":1240,"download_url":"https://example.test/template-pages/page_1","fields":[{"id":"placement_1","field_id":"field_1","role_id":"role_1","label":"Signature","display_settings":{"left":10,"top":20,"width":200,"height":50},"created_at":"2026-01-01T10:00:00Z","updated_at":"2026-01-01T11:00:00Z"}]}],
 			"roles":[{"id":"role_1","name":"Employee","description":"Employee signer","assignment_type":"signature","created_at":"2026-01-01T10:00:00Z","updated_at":"2026-01-01T11:00:00Z"}],
 			"tags":[{"id":"tag_1","name":"HR"}],"default_document_tags":[{"id":"tag_2","name":"Generated"}],"created_at":"2026-01-01T10:00:00Z","updated_at":"2026-01-01T11:00:00Z"
@@ -100,7 +100,7 @@ func TestFullResponsePayloadRoundTrips(t *testing.T) {
 	})
 
 	t.Run("account limits", func(t *testing.T) {
-		account := assertPayloadRoundTrip[Account](t, `{"id":"account","name":"Example","is_delete_allowed":false,"created_at":"2026-10-28T00:00:00Z","limits":{"webhook_endpoints":3}}`)
+		account := assertPayloadRoundTrip[Account](t, `{"id":"account","name":"Example","is_delete_allowed":false,"require_mfa":false,"created_at":"2026-10-28T00:00:00Z","limits":{"webhook_endpoints":3}}`)
 		if account.Limits == nil || account.Limits.WebhookEndpoints != 3 {
 			t.Fatalf("account limits = %+v", account.Limits)
 		}

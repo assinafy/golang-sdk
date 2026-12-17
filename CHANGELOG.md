@@ -5,6 +5,25 @@ All notable changes to the Assinafy Go SDK are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.10.0] - 2026-12-17
+
+### Added
+
+- `Templates.SetTeam` assigns a template to a team or clears its team. Templates
+  expose `TeamID`, team moves report template counts and signing features include Teams.
+- `RequireScrollToEnd` on direct and scheduled assignments lets signing pages
+  request and submit the scroll declaration with `models.SignOptions`.
+- Assignment estimates support one contact in two capacities, signing steps
+  and embedded signing. Collect fields, template roles and envelope signers
+  accept `SignAs`.
+- `Users.GetSelfWithAccounts` returns workspace memberships. `Accounts.Update`
+  accepts `RequireMFA` and `UploadLogoAndGet` returns the stored logo's metadata.
+
+### Fixed
+
+- Template status names such as `Ready` decode to the SDK's lowercase constants.
+  Unknown statuses keep their original spelling.
+
 ## [2.9.0] - 2026-12-14
 
 ### Added

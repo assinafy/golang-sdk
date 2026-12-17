@@ -154,7 +154,15 @@ func TestSignerAccessCodeMethodsRejectEmptyCode(t *testing.T) {
 	fields := NewFieldResource(httpClient, "acc")
 	png := []byte("\x89PNG\r\n\x1a\n")
 
+	opts := models.SignOptions{ScrolledToEnd: true}
 	calls := map[string]func(code string) error{
+		"Assignments.SignWithOptions":                  func(c string) error { _, err := assignments.SignWithOptions(ctx, "d", "a", c, nil, opts); return err },
+		"SignerDocuments.SignMultipleWithOptions":      func(c string) error { return documents.SignMultipleWithOptions(ctx, c, []string{"d"}, opts) },
+		"Signers.StartCertificateSignatureWithOptions": func(c string) error { _, err := signers.StartCertificateSignatureWithOptions(ctx, c, opts); return err },
+		"Signers.CompleteCertificateSignatureWithOptions": func(c string) error {
+			_, err := signers.CompleteCertificateSignatureWithOptions(ctx, c, nil, opts)
+			return err
+		},
 		"Signers.GetTheme":                     func(c string) error { _, err := signers.GetTheme(ctx, c); return err },
 		"Signers.DownloadLogo":                 func(c string) error { _, err := signers.DownloadLogo(ctx, c); return err },
 		"SignerDocuments.RequestCertifiedCopy": func(c string) error { _, err := documents.RequestCertifiedCopy(ctx, c, nil); return err },

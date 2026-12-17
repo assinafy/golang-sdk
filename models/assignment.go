@@ -18,7 +18,7 @@ const (
 	MethodCollect AssignmentMethod = "collect"
 )
 
-// ReminderFrequency selects the cadence for automatic email reminders.
+// ReminderFrequency selects automatic email reminders on eligible subscriptions.
 type ReminderFrequency string
 
 // Documented values for ReminderFrequency.
@@ -113,6 +113,8 @@ type CreateAssignmentRequest struct {
 	// MaxTotalCredits rejects a cost above this ceiling before charging. A
 	// pointer to zero permits only zero-credit creation; nil omits the ceiling.
 	MaxTotalCredits *float64 `json:"max_total_credits,omitempty"`
+	// RequireScrollToEnd requires each signer to reach the end before signing.
+	RequireScrollToEnd bool `json:"require_scroll_to_end,omitempty"`
 	// Method defaults to MethodVirtual. MethodCollect requires Entries.
 	Method AssignmentMethod `json:"method,omitempty"`
 	// Signers is required for virtual. Collect can infer signers from Entries.
@@ -136,8 +138,8 @@ type CreateAssignmentRequest struct {
 }
 
 // EstimateAssignmentCostRequest is the body for
-// POST /documents/{id}/assignments/estimate-cost. Unlike assignment creation,
-// cost estimation does not accept signer IDs or invitation metadata.
+// POST /documents/{id}/assignments/estimate-cost. Include the same contact IDs
+// and capacities as creation when a signer acts in two capacities.
 type EstimateAssignmentCostRequest struct {
 	// Method optionally selects the "virtual" or "collect" flow. Set it to
 	// the method you will use when creating the assignment for a matching estimate.
@@ -151,7 +153,13 @@ type EstimateAssignmentCostRequest struct {
 // EstimateAssignmentCostSigner describes verification and notification costs
 // for one prospective signer. An empty object selects the API's Email defaults.
 type EstimateAssignmentCostSigner struct {
-	// SignAs is validated as a signing capacity but does not affect the price.
+	// ID links two explicit capacities to one contact for pricing.
+	ID string `json:"id,omitempty"`
+	// Step selects the signing order. A certificate signer must be alone in their step.
+	Step *int `json:"step,omitempty"`
+	// Embedded checks eligibility for iframe signing.
+	Embedded bool `json:"embedded,omitempty"`
+	// SignAs declares a capacity. Supply both distinct values for a dual-capacity signer.
 	SignAs SignerCapacity `json:"sign_as,omitempty"`
 	// VerificationMethod is optionally "Email", "Whatsapp", or
 	// "DigitalCertificate", or "IdDocumentFaceMatchBasic"; empty selects Email.
@@ -186,6 +194,8 @@ type AssignmentEntry struct {
 type AssignmentField struct {
 	// SignerID identifies the signer responsible for this field.
 	SignerID string `json:"signer_id"`
+	// SignAs links the field to one of the contact's two signing capacities.
+	SignAs SignerCapacity `json:"sign_as,omitempty"`
 	// FieldID identifies the field definition being placed.
 	FieldID string `json:"field_id"`
 	// DisplaySettings is the required placement object for collect fields.

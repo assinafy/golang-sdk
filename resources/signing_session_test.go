@@ -3,11 +3,47 @@ package resources
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"testing"
 
 	sdkerrors "github.com/assinafy/golang-sdk/v2/errors"
+	"github.com/assinafy/golang-sdk/v2/internal"
 	"github.com/assinafy/golang-sdk/v2/models"
 )
+
+func TestScrollDeclaration(t *testing.T) {
+	ctx := t.Context()
+	opts := models.SignOptions{ScrolledToEnd: true}
+	query := url.Values{"signer-access-code": {"code"}, "scrolled_to_end": {"true"}}
+	runWireCases(t, []wireCase{
+		{name: "open", method: http.MethodGet, path: "/sign", query: url.Values{"signer-access-code": {"code"}, "expand": {"envelope,require_scroll_to_end"}},
+			response: `{"status":200,"data":{"id":"d","require_scroll_to_end":false}}`,
+			want:     &models.Document{ID: "d", RequireScrollToEnd: new(false)},
+			call: func(h *internal.HTTPClient) (any, error) {
+				return NewAssignmentResource(h).GetSigningInfoWithParams(ctx, "code", &models.SigningDocumentParams{Expand: "envelope,require_scroll_to_end"})
+			}},
+		{name: "single", method: http.MethodPost, path: "/documents/d/assignments/a", query: query,
+			jsonBody: []models.SignDocumentItem{}, response: `{"status":200,"data":{"id":"a"}}`, want: &models.Assignment{ID: "a"},
+			call: func(h *internal.HTTPClient) (any, error) {
+				return NewAssignmentResource(h).SignWithOptions(ctx, "d", "a", "code", nil, opts)
+			}},
+		{name: "batch", method: http.MethodPut, path: "/signers/documents/sign-multiple", query: query,
+			jsonBody: map[string][]string{"document_ids": {"d", "d2"}}, response: `{"status":200,"data":[]}`,
+			call: func(h *internal.HTTPClient) (any, error) {
+				return nil, NewSignerDocumentResource(h).SignMultipleWithOptions(ctx, "code", []string{"d", "d2"}, opts)
+			}},
+		{name: "start", method: http.MethodPost, path: "/signers/certificate/start", query: query,
+			response: `{"status":200,"data":{"token":"t"}}`, want: &models.StartCertificateSignatureResult{Token: "t"},
+			call: func(h *internal.HTTPClient) (any, error) {
+				return NewSignerResource(h, "").StartCertificateSignatureWithOptions(ctx, "code", opts)
+			}},
+		{name: "complete", method: http.MethodPost, path: "/signers/certificate/complete", query: query,
+			jsonBody: map[string]string{"token": "t"}, response: `{"status":200,"data":{"signerName":"Ada"}}`, want: &models.CompleteCertificateSignatureResult{SignerName: "Ada"},
+			call: func(h *internal.HTTPClient) (any, error) {
+				return NewSignerResource(h, "").CompleteCertificateSignatureWithOptions(ctx, "code", &models.CompleteCertificateSignatureRequest{Token: "t"}, opts)
+			}},
+	})
+}
 
 func TestSignerSessionOperations(t *testing.T) {
 	ctx := context.Background()
@@ -142,11 +178,11 @@ func TestTemplateIdempotencyAndSpendingCeiling(t *testing.T) {
 		if r.Header.Get("Idempotency-Key") != "attempt-1" {
 			t.Error("idempotency key missing")
 		}
-		checkJSONContract(t, w, r, map[string]any{"max_total_credits": 0, "signers": []any{map[string]any{"id": "s", "role_id": "role", "embedded": true}}})
+		checkJSONContract(t, w, r, map[string]any{"max_total_credits": 0, "signers": []any{map[string]any{"id": "s", "role_id": "role", "sign_as": "Witness", "embedded": true}}})
 		writeJSONResponse(w, `{"status":200,"data":{"id":"d"}}`)
 	})
 	zero := 0.0
-	_, err := NewDocumentResource(h, "account").CreateFromTemplate(context.Background(), "", "template", []models.TemplateSigner{{ID: "s", RoleID: "role", Embedded: true}}, &models.CreateDocumentFromTemplateOptions{IdempotencyKey: "attempt-1", MaxTotalCredits: &zero})
+	_, err := NewDocumentResource(h, "account").CreateFromTemplate(context.Background(), "", "template", []models.TemplateSigner{{ID: "s", RoleID: "role", SignAs: models.SignerCapacityWitness, Embedded: true}}, &models.CreateDocumentFromTemplateOptions{IdempotencyKey: "attempt-1", MaxTotalCredits: &zero})
 	if err != nil {
 		t.Fatal(err)
 	}

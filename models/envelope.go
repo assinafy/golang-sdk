@@ -24,6 +24,8 @@ type CreateEnvelopeRequest struct {
 
 // EnvelopeSigner defines verification and notification for one participant.
 type EnvelopeSigner struct {
+	// SignAs applies to all of this signer's documents, including later additions.
+	SignAs SignerCapacity `json:"sign_as,omitempty"`
 	// ID identifies an existing signer in the workspace.
 	ID string `json:"id"`
 	// VerificationMethod selects Email, Whatsapp, DigitalCertificate, or IdDocumentFaceMatchBasic.

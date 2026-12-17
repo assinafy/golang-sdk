@@ -730,7 +730,10 @@ func (c *Config) postForm(ctx context.Context, endpoint string, form url.Values,
 // and before a usable answer was read, so the server may have acted on it.
 type unsettledError struct{ err error }
 
+// Error reports the failure that left the token request unresolved.
 func (e *unsettledError) Error() string { return e.err.Error() }
+
+// Unwrap exposes the transport or decoding error to errors.Is and errors.As.
 func (e *unsettledError) Unwrap() error { return e.err }
 
 // do sends req once to an HTTPS or loopback endpoint and returns any redirect

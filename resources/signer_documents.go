@@ -144,11 +144,16 @@ func (r *SignerDocumentResource) search(ctx context.Context, req *internal.Reque
 //
 // PUT /signers/documents/sign-multiple.
 func (r *SignerDocumentResource) SignMultiple(ctx context.Context, signerAccessCode string, documentIDs []string) error {
+	return r.SignMultipleWithOptions(ctx, signerAccessCode, documentIDs, models.SignOptions{})
+}
+
+// SignMultipleWithOptions signs virtual documents with the signer code and
+// discards the empty response array. ScrolledToEnd applies to every document.
+// PUT /signers/documents/sign-multiple.
+func (r *SignerDocumentResource) SignMultipleWithOptions(ctx context.Context, signerAccessCode string, documentIDs []string, opts models.SignOptions) error {
 	body := map[string][]string{"document_ids": nonNil(documentIDs)}
-	_, err := r.http.NewRequest(http.MethodPut, "/signers/documents/sign-multiple").
-		WithSignerAccessCode(signerAccessCode).
-		WithBody(body).
-		Execute(ctx, nil)
+	req := signingRequest(r.http, http.MethodPut, "/signers/documents/sign-multiple", signerAccessCode, opts)
+	_, err := req.WithBody(body).Execute(ctx, nil)
 	return err
 }
 

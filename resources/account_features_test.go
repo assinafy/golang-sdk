@@ -17,15 +17,15 @@ func TestAccountSigningFeatures(t *testing.T) {
 		if r.Method != http.MethodGet || r.URL.EscapedPath() != "/accounts/acc%2F1" || r.URL.Query().Get("expand") != "signing_features" || r.Header.Get("X-Api-Key") != "key" {
 			t.Errorf("request = %s %s", r.Method, r.URL)
 		}
-		writeJSONResponse(w, `{"status":200,"data":{"id":"acc/1","signing_features":{"DigitalCertificate":true,"VerificationIdDocumentFaceMatchBasic":false,"WhatsappNotification":true,"VerificationBypass":false,"Embed":true}}}`)
+		writeJSONResponse(w, `{"status":200,"data":{"id":"acc/1","require_mfa":true,"signing_features":{"Teams":true,"DigitalCertificate":true,"VerificationIdDocumentFaceMatchBasic":false,"WhatsappNotification":true,"VerificationBypass":false,"Embed":true}}}`)
 	})
 	params := &models.AccountGetParams{Expand: "signing_features"}
 	got, err := NewAccountResource(h, "acc/1").GetWithParams(context.Background(), "", params)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := &models.SigningFeatures{DigitalCertificate: true, WhatsappNotification: true, Embed: true}
-	if !reflect.DeepEqual(got.SigningFeatures, want) || params.Expand != "signing_features" {
+	want := &models.SigningFeatures{Teams: true, DigitalCertificate: true, WhatsappNotification: true, Embed: true}
+	if !got.RequireMFA || !reflect.DeepEqual(got.SigningFeatures, want) || params.Expand != "signing_features" {
 		t.Fatalf("features = %+v; params = %+v", got.SigningFeatures, params)
 	}
 }

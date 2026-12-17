@@ -116,7 +116,7 @@ func TestAcceptTermsSendsAccessCodeAsQuery(t *testing.T) {
 			t.Errorf("expected empty body, got %q", body)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{"status":200,"data":{"id":"s1","full_name":"Bob","has_accepted_terms":true}}`)
+		_, _ = io.WriteString(w, `{"status":200,"data":{"full_name":"Bob","email":null,"has_accepted_terms":true}}`)
 	})
 
 	r := NewSignerResource(httpClient, "")
@@ -124,7 +124,7 @@ func TestAcceptTermsSendsAccessCodeAsQuery(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AcceptTerms: %v", err)
 	}
-	if !signer.HasAcceptedTerms {
+	if !signer.HasAcceptedTerms || signer.FullName != "Bob" || signer.Email != nil {
 		t.Errorf("signer = %+v", signer)
 	}
 }

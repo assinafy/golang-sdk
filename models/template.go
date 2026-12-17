@@ -1,10 +1,14 @@
 package models
 
+import "strings"
+
 // TemplateStatus enumerates the documented template processing states.
 type TemplateStatus string
 
 // Documented values for TemplateStatus.
 const (
+	// TemplateStatusNew identifies a template before upload.
+	TemplateStatusNew TemplateStatus = "new"
 	// TemplateStatusUploading means the source upload is in progress.
 	TemplateStatusUploading TemplateStatus = "uploading"
 	// TemplateStatusUploaded means the source was accepted for processing.
@@ -17,6 +21,18 @@ const (
 	TemplateStatusFailed TemplateStatus = "failed"
 )
 
+// UnmarshalText maps API status names such as Ready to the SDK's lowercase
+// constants. Unrecognized statuses keep their original spelling.
+func (s *TemplateStatus) UnmarshalText(text []byte) error {
+	switch status := TemplateStatus(strings.ToLower(string(text))); status {
+	case TemplateStatusNew, TemplateStatusUploading, TemplateStatusUploaded, TemplateStatusProcessing, TemplateStatusReady, TemplateStatusFailed:
+		*s = status
+	default:
+		*s = TemplateStatus(text)
+	}
+	return nil
+}
+
 // Template models the response of GET /accounts/{id}/templates and
 // GET /accounts/{id}/templates/{tid}.
 type Template struct {
@@ -24,6 +40,8 @@ type Template struct {
 	Resource string `json:"resource,omitempty"`
 	// ID is the template identifier.
 	ID string `json:"id"`
+	// TeamID is the team inherited by new documents, or nil for a workspace template.
+	TeamID *string `json:"team_id"`
 	// Name is the template display name.
 	Name string `json:"name"`
 	// DocumentName is the nullable default name for generated documents.
@@ -37,7 +55,7 @@ type Template struct {
 	// Roles contains the template's required signer roles.
 	Roles []TemplateRole `json:"roles"`
 	// Tags are the template's own tags (always present, possibly empty). Each
-	// inline entry carries only ID and Name.
+	// inline entry carries ID, Name and nullable Color.
 	Tags []Tag `json:"tags"`
 	// DefaultDocumentTags are applied to every document created from this
 	// template. Only the single-template endpoint populates this field.

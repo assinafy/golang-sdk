@@ -4,7 +4,7 @@ import "encoding/json"
 
 // Tag is a workspace-scoped label that can be attached to documents and
 // templates. The full shape is returned by the Tag endpoints; when a tag
-// appears inline on a document or template only ID and Name are declared.
+// appears inline on a document or template it carries ID, Name and optional Color.
 type Tag struct {
 	// Resource is the API resource discriminator when present.
 	Resource string `json:"resource,omitempty"`

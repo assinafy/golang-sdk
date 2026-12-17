@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/assinafy/golang-sdk/v2/internal"
 	"github.com/assinafy/golang-sdk/v2/models"
 )
 
@@ -95,6 +96,24 @@ func TestAccountUploadLogo(t *testing.T) {
 	if err := NewAccountResource(httpClient, "a1").UploadLogo(context.Background(), "", []byte("png"), "logo.png"); err != nil {
 		t.Fatalf("UploadLogo: %v", err)
 	}
+}
+
+func TestAccountChanges(t *testing.T) {
+	runWireCases(t, []wireCase{
+		{name: "disable MFA", method: http.MethodPut, path: "/accounts/a", authenticated: true,
+			jsonBody: map[string]bool{"require_mfa": false},
+			response: `{"status":200,"data":{"id":"a","require_mfa":false}}`, want: &models.Account{ID: "a"},
+			call: func(h *internal.HTTPClient) (any, error) {
+				return NewAccountResource(h, "a").Update(t.Context(), "", &models.UpdateAccountRequest{RequireMFA: new(false)})
+			}},
+		{name: "logo metadata", method: http.MethodPost, path: "/accounts/a/logo", authenticated: true,
+			multipart: &multipartContract{field: "file", filename: "logo.png", content: []byte("png"), values: map[string][]string{}},
+			response:  `{"status":200,"data":{"mime_type":"image/png","version":1797361154,"updated_at":"2026-12-15T18:59:14Z"}}`,
+			want:      &models.AccountLogo{MIMEType: new("image/png"), Version: 1797361154, UpdatedAt: new(models.Timestamp("2026-12-15T18:59:14Z"))},
+			call: func(h *internal.HTTPClient) (any, error) {
+				return NewAccountResource(h, "a").UploadLogoAndGet(t.Context(), "", []byte("png"), "logo.png")
+			}},
+	})
 }
 
 func TestAccountDeleteLogo(t *testing.T) {
