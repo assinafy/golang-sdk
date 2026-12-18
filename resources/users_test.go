@@ -75,14 +75,14 @@ func TestUserGetNotificationPreferences(t *testing.T) {
 		if r.Method != http.MethodGet || r.URL.Path != "/users/self/notification-preferences" {
 			t.Errorf("method/path = %s %q", r.Method, r.URL.Path)
 		}
-		writeJSONResponse(w, `{"status":200,"data":{"DocumentCompleted":true,"SignerDeclined":false}}`)
+		writeJSONResponse(w, `{"status":200,"data":{"DocumentCompleted":true,"SignerDeclined":false,"PlanLimitNear":true,"PlanLimitReached":true}}`)
 	})
 
 	prefs, err := NewUserResource(httpClient).GetNotificationPreferences(context.Background())
 	if err != nil {
 		t.Fatalf("GetNotificationPreferences: %v", err)
 	}
-	if !prefs[models.NotificationPreferenceDocumentCompleted] || prefs[models.NotificationPreferenceSignerDeclined] {
+	if !prefs[models.NotificationPreferenceDocumentCompleted] || prefs[models.NotificationPreferenceSignerDeclined] || !prefs[models.NotificationPreferencePlanLimitNear] || !prefs[models.NotificationPreferencePlanLimitReached] {
 		t.Errorf("preferences = %v", prefs)
 	}
 }

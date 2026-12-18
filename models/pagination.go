@@ -26,12 +26,14 @@ type ListParams struct {
 	// the client's default, or the OAuth token's workspace when no default is set.
 	// Other resource methods take their account ID as an argument and ignore it.
 	AccountID string
+	// Expand accepts awaiting_certification for Documents.Search.
+	Expand string
 	// EnvelopeID limits workspace or signer document lists/searches to members
 	// of one envelope. Other resource methods ignore it.
 	EnvelopeID string
 	// Page is one-based; values less than one default to 1.
 	Page int
-	// PerPage defaults to the API default of 20 and is clamped to its maximum of 50.
+	// PerPage defaults to 20. Most lists cap it at 50. ListHiddenDocuments accepts 100.
 	PerPage int
 	// Search is an optional endpoint-specific text query.
 	Search string
@@ -46,7 +48,7 @@ type ListParams struct {
 	Tags []string
 }
 
-// SetDefaults normalises Page/PerPage and clamps PerPage to the API maximum.
+// SetDefaults normalises Page/PerPage and clamps PerPage to 50.
 func (p *ListParams) SetDefaults() {
 	p.Page, p.PerPage = paginationDefaults(p.Page, p.PerPage)
 }

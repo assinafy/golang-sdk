@@ -55,14 +55,22 @@ func requireVirtualDigitalCertificate(method models.AssignmentMethod, verificati
 	return nil
 }
 
+func applyPagination(req *internal.Request, page, perPage int) {
+	if page > 0 {
+		req.WithQuery("page", strconv.Itoa(page))
+	}
+	if perPage > 0 {
+		req.WithQuery("per-page", strconv.Itoa(perPage))
+	}
+}
+
 func applyListParams(req *internal.Request, params *models.ListParams) {
 	p := models.ListParams{}
 	if params != nil {
 		p = *params
 	}
 	p.SetDefaults()
-	req.WithQuery("page", strconv.Itoa(p.Page))
-	req.WithQuery("per-page", strconv.Itoa(p.PerPage))
+	applyPagination(req, p.Page, p.PerPage)
 	req.WithQuery("search", p.Search)
 	req.WithQuery("sort", p.Sort)
 }

@@ -5,7 +5,7 @@
 [![CI](https://github.com/assinafy/golang-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/assinafy/golang-sdk/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/assinafy/golang-sdk/v2.svg)](https://pkg.go.dev/github.com/assinafy/golang-sdk/v2)
 
-Cliente Go, só com a biblioteca padrão, para as 160 operações de integração da [API Assinafy v1](https://api.assinafy.com.br/v1/docs),
+Cliente Go, só com a biblioteca padrão, para as 166 operações de integração da [API Assinafy v1](https://api.assinafy.com.br/v1/docs),
 autenticado por chave de API ou OAuth. Crie as credenciais no aplicativo.
 Requer Go 1.26+ e TLS 1.2+. Métodos, campos de requisição, respostas, autenticação e
 erros estão em [docs/API.md](docs/API.md).
@@ -185,6 +185,12 @@ Em planos compatíveis, use `models.ReminderDaily` ou `models.ReminderWeekly` em
 lembretes automáticos por e-mail. O signatário pode interrompê-los com
 `Signers.StopReminders`; lembretes manuais e avisos de prazo continuam ativos.
 
+Use `Documents.Search` com `Expand: "awaiting_certification"` para identificar
+documentos assinados por todos que aguardam certificação. Em `SignerDocuments.List`,
+se `IsReadable` for falso, oriente o signatário a abrir o link do próprio documento.
+`PlanLimitNear` e `PlanLimitReached` controlam os avisos de consumo por e-mail
+em `Users.UpdateNotificationPreferences`.
+
 ## Envelopes e assinatura incorporada
 
 `client.Envelopes` reúne até 20 documentos por convite, com custo estimado,
@@ -223,6 +229,16 @@ Envie `UpdatedAt` ao editar. Em caso de 409 `ContractChanged`, releia os termos.
 das assinaturas. Veja [equipes e identidade](docs/API.md#workspace-identity-and-team-payloads)
 e [contratos](docs/API.md#contract-tracking-payloads).
 
+## Retenção de documentos
+
+O proprietário consulta o prazo com `Accounts.GetDocumentRetention` e o define com
+`Accounts.SetDocumentRetention`. A regra inclui documentos já concluídos.
+Consulte a data de ocultação com `Documents.GetRetention` e use `Documents.Keep`
+para preservar um documento. Após a ocultação, use `Accounts.ListHiddenDocuments`
+e `Accounts.RestoreHiddenDocument` antes da exclusão definitiva, prevista para
+30 dias depois. Desativar a regra mantém as exclusões já agendadas para documentos
+ocultos. Veja [prazos e permissões](docs/API.md#document-retention).
+
 ## OAuth de marketplace
 
 Use `oauth.Config` com autorização por código, PKCE S256 e um `state` novo por
@@ -257,7 +273,7 @@ voltam como `[]byte` e devem ser gravados com permissões restritas.
 
 ## Referência e desenvolvimento
 
-- [docs/API.md](docs/API.md): 160 operações, payloads completos, paginação e binários.
+- [docs/API.md](docs/API.md): 166 operações, payloads completos, paginação e binários.
 - [Go Reference](https://pkg.go.dev/github.com/assinafy/golang-sdk/v2): todos os símbolos exportados.
 - [SECURITY.md](SECURITY.md): comunicação privada de vulnerabilidades.
 - Modelos, contratos, campos, templates, atividades e preferências estão na

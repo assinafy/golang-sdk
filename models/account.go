@@ -273,3 +273,9 @@ type UpdateAccountIdentityRequest struct {
 	// Address supplies changes to the registered address.
 	Address *UpdateAccountIdentityAddress `json:"address,omitempty"`
 }
+
+// DocumentRetentionSetting controls when finished documents are hidden.
+type DocumentRetentionSetting struct {
+	// Period is P3M, P6M, P12M, P24M or P60M. Nil sends null to disable retention.
+	Period *string `json:"period"`
+}

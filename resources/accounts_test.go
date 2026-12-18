@@ -264,3 +264,45 @@ func TestAccountsDownloadLogo(t *testing.T) {
 		t.Errorf("logo bytes = %q", img)
 	}
 }
+
+func TestAccountDocumentRetention(t *testing.T) {
+	ctx := t.Context()
+	const path = "/accounts/a%2F1/document-retention"
+	runWireCases(t, []wireCase{
+		{name: "read", method: http.MethodGet, path: path, authenticated: true,
+			response: `{"status":200,"data":{"period":"P12M"}}`, want: &models.DocumentRetentionSetting{Period: new("P12M")},
+			call: func(h *internal.HTTPClient) (any, error) {
+				return NewAccountResource(h, "a/1").GetDocumentRetention(ctx, "")
+			}},
+		{name: "set", method: http.MethodPut, path: path, authenticated: true,
+			jsonBody: map[string]string{"period": "P6M"}, response: `{"status":200,"data":{"period":"P6M"}}`, want: &models.DocumentRetentionSetting{Period: new("P6M")},
+			call: func(h *internal.HTTPClient) (any, error) {
+				return NewAccountResource(h, "other").SetDocumentRetention(ctx, "a/1", &models.DocumentRetentionSetting{Period: new("P6M")})
+			}},
+		{name: "disable", method: http.MethodPut, path: path, authenticated: true,
+			jsonBody: map[string]any{"period": nil}, response: `{"status":200,"data":{"period":null}}`, want: &models.DocumentRetentionSetting{},
+			call: func(h *internal.HTTPClient) (any, error) {
+				return NewAccountResource(h, "a/1").SetDocumentRetention(ctx, "", &models.DocumentRetentionSetting{})
+			}},
+		{name: "restore", method: http.MethodPut, path: path + "/hidden/d%2F1/restore", authenticated: true,
+			response: `{"status":200,"data":{"deletes_on":null,"kept":true}}`, want: &models.DocumentRetention{Kept: true},
+			call: func(h *internal.HTTPClient) (any, error) {
+				return NewAccountResource(h, "a/1").RestoreHiddenDocument(ctx, "", "d/1")
+			}},
+	})
+}
+
+func TestAccountHiddenDocuments(t *testing.T) {
+	h, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.RequestURI() != "/accounts/a/document-retention/hidden?page=2&per-page=100" || r.Header.Get("X-Api-Key") != "key" {
+			t.Errorf("request = %s %s", r.Method, r.URL)
+		}
+		w.Header().Set("X-Pagination-Per-Page", "100")
+		writeJSONResponse(w, `{"status":200,"data":[{"id":"d","name":null,"hidden_on":"2026-12-01","erases_on":"2026-12-31"}]}`)
+	})
+	page, err := NewAccountResource(h, "a").ListHiddenDocuments(t.Context(), "", &models.ListParams{Page: 2, PerPage: 100, Search: "ignored"})
+	want := models.HiddenDocument{ID: "d", HiddenOn: "2026-12-01", ErasesOn: "2026-12-31"}
+	if err != nil || page.Pagination.PerPage != 100 || len(page.Data) != 1 || page.Data[0] != want {
+		t.Fatalf("hidden documents = %+v, %v", page, err)
+	}
+}

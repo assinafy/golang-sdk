@@ -61,13 +61,16 @@ func TestSignerDocumentsListEncodesDocumentFilters(t *testing.T) {
 			t.Errorf("query = %v", q)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{"status":200,"data":[]}`)
+		_, _ = io.WriteString(w, `{"status":200,"data":[{"id":"d","is_readable":false},{"id":"e"}]}`)
 	})
 
 	r := NewSignerDocumentResource(httpClient)
-	_, err := r.List(context.Background(), "signer1", "code-1", &models.ListParams{Status: "pending_signature", Method: "collect"})
+	page, err := r.List(context.Background(), "signer1", "code-1", &models.ListParams{Status: "pending_signature", Method: "collect"})
 	if err != nil {
 		t.Fatalf("List: %v", err)
+	}
+	if len(page.Data) != 2 || page.Data[0].IsReadable == nil || *page.Data[0].IsReadable || page.Data[1].IsReadable != nil {
+		t.Fatalf("readability = %+v", page.Data)
 	}
 }
 

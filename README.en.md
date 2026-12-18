@@ -5,7 +5,7 @@
 [![CI](https://github.com/assinafy/golang-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/assinafy/golang-sdk/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/assinafy/golang-sdk/v2.svg)](https://pkg.go.dev/github.com/assinafy/golang-sdk/v2)
 
-Zero-dependency Go client for the 160 integration operations of the [Assinafy API v1](https://api.assinafy.com.br/v1/docs),
+Zero-dependency Go client for the 166 integration operations of the [Assinafy API v1](https://api.assinafy.com.br/v1/docs),
 authenticated by API key or OAuth. Create credentials in the app.
 It requires Go 1.26+ and TLS 1.2+. See [docs/API.md](docs/API.md) for every method,
 request field, response, authentication mode, and declared error.
@@ -184,6 +184,11 @@ On eligible plans, set `Reminder` to `models.ReminderDaily` or `models.ReminderW
 automatic email reminders. The signer can opt out with `Signers.StopReminders`;
 manual reminders and deadline notices remain enabled.
 
+Use `Documents.Search` with `Expand: "awaiting_certification"` to find fully signed
+documents waiting for certification. In `SignerDocuments.List`, if `IsReadable` is
+false, direct the signer to that document's own link. Use `PlanLimitNear` and
+`PlanLimitReached` in `Users.UpdateNotificationPreferences` for plan usage emails.
+
 ## Envelopes and embedded signing
 
 `client.Envelopes` groups up to 20 documents in one invitation, with cost estimates,
@@ -222,6 +227,16 @@ After upload, record terms with `Contracts.Set` and read them with `Get`. Send
 of signing. See [teams and identity](docs/API.md#workspace-identity-and-team-payloads)
 and [contracts](docs/API.md#contract-tracking-payloads).
 
+## Document retention
+
+Owners can read the period with `Accounts.GetDocumentRetention` and set it with
+`Accounts.SetDocumentRetention`. The policy covers all eligible completed documents.
+Check the hiding date with `Documents.GetRetention` and exempt a document with
+`Documents.Keep`. Once hidden, use `Accounts.ListHiddenDocuments` and
+`Accounts.RestoreHiddenDocument` before erasure, scheduled 30 days after hiding.
+Turning off the policy leaves hidden documents scheduled for erasure.
+See [periods and permissions](docs/API.md#document-retention).
+
 ## Marketplace OAuth
 
 Use `oauth.Config` with authorization code, PKCE S256, and fresh `state` per attempt.
@@ -256,7 +271,7 @@ them with restrictive permissions.
 
 ## Reference and development
 
-- [docs/API.md](docs/API.md): 160 operations, full payloads, pagination, and binaries.
+- [docs/API.md](docs/API.md): 166 operations, full payloads, pagination, and binaries.
 - [Go Reference](https://pkg.go.dev/github.com/assinafy/golang-sdk/v2): every exported symbol.
 - [SECURITY.md](SECURITY.md): private vulnerability reporting.
 - Models, contracts, fields, templates, activities, and preferences are in the

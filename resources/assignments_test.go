@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	sdkerrors "github.com/assinafy/golang-sdk/v2/errors"
+	"github.com/assinafy/golang-sdk/v2/internal"
 	"github.com/assinafy/golang-sdk/v2/models"
 )
 
@@ -373,5 +374,40 @@ func TestCertificateDefaultsToVirtual(t *testing.T) {
 	})
 	if err != nil || assignment.Method != models.MethodVirtual {
 		t.Fatalf("default assignment: %v %v", assignment, err)
+	}
+}
+
+func TestAssignmentVerificationAndDelivery(t *testing.T) {
+	for _, pair := range []struct{ verification, notification string }{
+		{models.VerificationMethodEmail, models.NotificationMethodEmail},
+		{models.VerificationMethodWhatsApp, models.NotificationMethodWhatsApp},
+		{models.VerificationMethodDigitalCertificate, models.NotificationMethodEmail},
+		{models.VerificationMethodDigitalCertificate, models.NotificationMethodWhatsApp},
+		{models.VerificationMethodIDDocumentFaceMatchBasic, models.NotificationMethodEmail},
+		{models.VerificationMethodIDDocumentFaceMatchBasic, models.NotificationMethodWhatsApp},
+	} {
+		t.Run(pair.verification+"/"+pair.notification, func(t *testing.T) {
+			channels := []string{pair.notification}
+			body := map[string]any{"method": "virtual", "signers": []map[string]any{
+				{"id": "s", "verification_method": pair.verification, "notification_methods": channels},
+			}}
+			ctx := t.Context()
+			runWireCases(t, []wireCase{
+				{name: "estimate", method: http.MethodPost, path: "/documents/d/assignments/estimate-cost", authenticated: true, jsonBody: body,
+					response: `{"status":200,"data":{"has_sufficient_resources":true}}`, want: &models.CostEstimate{HasSufficientResources: true},
+					call: func(h *internal.HTTPClient) (any, error) {
+						return NewAssignmentResource(h).EstimateCostWithRequest(ctx, "d", &models.EstimateAssignmentCostRequest{
+							Method: models.MethodVirtual, Signers: []models.EstimateAssignmentCostSigner{{ID: "s", VerificationMethod: pair.verification, NotificationMethods: channels}},
+						})
+					}},
+				{name: "create", method: http.MethodPost, path: "/documents/d/assignments", authenticated: true, jsonBody: body,
+					response: `{"status":200,"data":{"id":"a"}}`, want: &models.Assignment{ID: "a"},
+					call: func(h *internal.HTTPClient) (any, error) {
+						return NewAssignmentResource(h).Create(ctx, "d", &models.CreateAssignmentRequest{
+							Method: models.MethodVirtual, Signers: []models.SignerReference{{ID: "s", VerificationMethod: pair.verification, NotificationMethods: channels}},
+						})
+					}},
+			})
+		})
 	}
 }

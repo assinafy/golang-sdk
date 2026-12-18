@@ -28,15 +28,15 @@ func TestDocumentsSearch(t *testing.T) {
 		}
 		w.Header().Set("X-Pagination-Total-Count", "3")
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{"status":200,"data":[{"id":"d1","name":"contract.pdf","status":"metadata_ready"}]}`)
+		_, _ = io.WriteString(w, `{"status":200,"data":[{"id":"d1","name":"contract.pdf","status":"metadata_ready","awaiting_certification":false}]}`)
 	})
 
 	r := NewDocumentResource(httpClient, "acc1")
-	page, err := r.Search(context.Background(), "", &models.ListParams{Search: "contract", Status: "metadata_ready"})
+	page, err := r.Search(context.Background(), "", &models.ListParams{Search: "contract", Status: "metadata_ready", Expand: "awaiting_certification"})
 	if err != nil {
 		t.Fatalf("Search: %v", err)
 	}
-	if len(page.Data) != 1 || page.Data[0].ID != "d1" || page.Pagination.TotalCount != 3 {
+	if len(page.Data) != 1 || page.Data[0].ID != "d1" || page.Pagination.TotalCount != 3 || page.Data[0].AwaitingCertification == nil || *page.Data[0].AwaitingCertification {
 		t.Errorf("page = %+v", page)
 	}
 }
@@ -520,4 +520,20 @@ func TestDeleteIfUnassigned(t *testing.T) {
 	if !errors.As(err, &api) || api.StatusCode != http.StatusConflict || api.Code != "DocumentAssigned" {
 		t.Fatalf("guarded deletion: %v", err)
 	}
+}
+
+func TestDocumentRetention(t *testing.T) {
+	ctx := t.Context()
+	runWireCases(t, []wireCase{
+		{name: "announced", method: http.MethodGet, path: "/documents/d%2F1/retention", authenticated: true,
+			response: `{"status":200,"data":{"deletes_on":"2026-12-31","kept":false}}`, want: &models.DocumentRetention{DeletesOn: new("2026-12-31")},
+			call: func(h *internal.HTTPClient) (any, error) {
+				return NewDocumentResource(h, "").GetRetention(ctx, "d/1")
+			}},
+		{name: "keep", method: http.MethodPut, path: "/documents/d%2F1/retention/keep", authenticated: true,
+			response: `{"status":200,"data":{"deletes_on":null,"kept":true}}`, want: &models.DocumentRetention{Kept: true},
+			call: func(h *internal.HTTPClient) (any, error) {
+				return NewDocumentResource(h, "").Keep(ctx, "d/1")
+			}},
+	})
 }

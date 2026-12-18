@@ -47,7 +47,8 @@ func (r *SignerDocumentResource) GetCurrentWithParams(ctx context.Context, signe
 // List authenticates with signerAccessCode and returns the Documents the signer
 // can access, with X-Pagination metadata. Page and per-page are documented;
 // envelope_id filters the envelope; populated search, sort, status and method
-// fields are sent as well.
+// fields are sent as well. If IsReadable is false, the signer must open that
+// document from its own link and complete its verification steps.
 //
 // GET /signers/{signer_id}/documents.
 func (r *SignerDocumentResource) List(ctx context.Context, signerID, signerAccessCode string, params *models.ListParams) (*models.PaginatedResult[models.Document], error) {
@@ -205,6 +206,7 @@ func signerArtifactPath(signerID, documentID, artifact string) string {
 // RequestCertifiedCopy sends a 30-minute download link to the original signing
 // contact using only the signer code, including a closed code. Email allows ten
 // resends per day spaced two minutes apart; WhatsApp allows one per request.
+// Retention erasure returns 410.
 // POST /sign/certified-copy.
 func (r *SignerDocumentResource) RequestCertifiedCopy(ctx context.Context, signerAccessCode string, body *models.CertifiedCopyRequest) (*models.CertifiedCopyResult, error) {
 	return fetch[models.CertifiedCopyResult](ctx, r.http.NewRequest(http.MethodPost, "/sign/certified-copy").WithSignerAccessCode(signerAccessCode).WithBody(body))
@@ -212,7 +214,8 @@ func (r *SignerDocumentResource) RequestCertifiedCopy(ctx context.Context, signe
 
 // DownloadByToken fetches the certified PDF using only its download token; pades
 // selects the PAdES artifact. Expired links return a 302 APIError without following
-// the redirect to the expired-link HTML page. Tokens must not be logged.
+// the redirect to the expired-link HTML page. Retention erasure returns 410
+// even for expired links. Tokens must not be logged.
 // GET /signers/downloads/{token}.
 // GET /signers/downloads/{token}/pades.
 func (r *SignerDocumentResource) DownloadByToken(ctx context.Context, token string, pades bool) ([]byte, error) {
@@ -225,6 +228,7 @@ func (r *SignerDocumentResource) DownloadByToken(ctx context.Context, token stri
 
 // ResendCertifiedCopy sends a new link using only the original download token,
 // even when expired. It shares RequestCertifiedCopy's channel and resend limits.
+// Retention erasure returns 410.
 // POST /signers/downloads/{token}/resend.
 func (r *SignerDocumentResource) ResendCertifiedCopy(ctx context.Context, token string) (*models.CertifiedCopyResult, error) {
 	return fetch[models.CertifiedCopyResult](ctx, r.http.NewRequest(http.MethodPost, "/signers/downloads/"+url.PathEscape(token)+"/resend").WithoutAuth())

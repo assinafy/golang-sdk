@@ -74,7 +74,7 @@ func (r *SignerResource) Update(ctx context.Context, accountID, signerID string,
 
 // Delete removes an authenticated workspace signer and returns only error,
 // discarding the documented empty data array. An empty accountID uses the
-// configured default; a signer still in use may produce an API error.
+// configured default. A document association, even a hidden one, returns 400.
 // DELETE /accounts/{account_id}/signers/{signer_id}.
 func (r *SignerResource) Delete(ctx context.Context, accountID, signerID string) error {
 	accountID = resolveAccountID(accountID, r.accountID)

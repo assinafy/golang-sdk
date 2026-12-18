@@ -229,6 +229,10 @@ func TestIntegrationDocumentParticipants(t *testing.T) {
 			},
 			SendAt: time.Now().Add(2 * time.Hour).Unix(),
 		})
+		var apiErr *sdkerrors.APIError
+		if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusForbidden && apiErr.Code == "PlanRestricted" {
+			t.Skip("workspace plan does not include scheduled sends")
+		}
 		if err != nil {
 			t.Fatalf("ScheduledSends.CreateAssignment: %v", err)
 		}

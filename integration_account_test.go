@@ -140,6 +140,8 @@ func TestIntegrationUserGetNotificationPreferences(t *testing.T) {
 		models.NotificationPreferenceContractExpiring,
 		models.NotificationPreferenceContractExpired,
 		models.NotificationPreferenceContractRenewed,
+		models.NotificationPreferencePlanLimitNear,
+		models.NotificationPreferencePlanLimitReached,
 	}
 	for _, key := range keys {
 		if _, ok := prefs[key]; !ok {

@@ -13,7 +13,7 @@ import (
 
 func TestDocumentListsFilterEnvelope(t *testing.T) {
 	ctx := context.Background()
-	params := &models.ListParams{EnvelopeID: "envelope/1", Search: "contract", Page: 2, PerPage: 3}
+	params := &models.ListParams{EnvelopeID: "envelope/1", Expand: "awaiting_certification", Search: "contract", Page: 2, PerPage: 3}
 	for _, tc := range []struct {
 		name, path string
 		signer     bool
@@ -38,6 +38,9 @@ func TestDocumentListsFilterEnvelope(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			h, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 				want := url.Values{"envelope_id": {"envelope/1"}, "search": {"contract"}, "page": {"2"}, "per-page": {"3"}}
+				if tc.name == "workspace search" {
+					want.Set("expand", "awaiting_certification")
+				}
 				if tc.signer {
 					assertNoClientAuth(t, r)
 					want.Set("signer-access-code", "fixture-code")
@@ -142,11 +145,14 @@ func TestDocumentVerificationCertificationTime(t *testing.T) {
 			if r.Method != http.MethodGet || r.URL.EscapedPath() != "/documents/hash%2F1/verify" {
 				t.Errorf("request = %s %s", r.Method, r.URL)
 			}
-			writeJSONResponse(w, `{"status":200,"data":{"hash":"hash/1","is_valid":true,"certificated_at":`+stamp+`}}`)
+			writeJSONResponse(w, `{"status":200,"data":{"hash":"hash/1","is_valid":true,"erased_at":"2026-12-01T10:00:00Z","certificated_at":`+stamp+`}}`)
 		})
 		out, err := NewDocumentResource(h, "").Verify(context.Background(), "hash/1")
 		if err != nil || out.Hash != "hash/1" || !out.IsValid {
 			t.Fatalf("Verify = %#v, %v", out, err)
+		}
+		if out.ErasedAt == nil || *out.ErasedAt != "2026-12-01T10:00:00Z" {
+			t.Fatalf("ErasedAt = %v", out.ErasedAt)
 		}
 		if stamp == `null` && out.CertificatedAt != nil || stamp != `null` && (out.CertificatedAt == nil || *out.CertificatedAt != "2026-11-04T12:05:00Z") {
 			t.Fatalf("CertificatedAt = %v", out.CertificatedAt)

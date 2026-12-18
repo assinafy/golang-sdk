@@ -4,14 +4,13 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"strconv"
 
 	"github.com/assinafy/golang-sdk/v2/internal"
 	"github.com/assinafy/golang-sdk/v2/models"
 )
 
 // ScheduledSendResource schedules assignment and envelope invitations.
-// All methods require workspace credentials or OAuth documents:write, including List.
+// Use workspace credentials or OAuth documents:write. List also requires documents:read.
 type ScheduledSendResource struct {
 	http      *internal.HTTPClient
 	accountID string
@@ -46,18 +45,13 @@ func (r *ScheduledSendResource) CreateEnvelope(ctx context.Context, accountID st
 }
 
 // List returns scheduled sends of all statuses, newest first, with X-Pagination
-// metadata. It requires workspace credentials or OAuth documents:write. Empty
-// accountID uses the default; nil params uses the API's default page of 20.
+// metadata. Use workspace credentials or OAuth documents:read and documents:write.
+// Empty accountID uses the default. Nil params requests a page of 20.
 // GET /accounts/{account_id}/scheduled-sends.
 func (r *ScheduledSendResource) List(ctx context.Context, accountID string, params *models.ScheduledSendListParams) (*models.PaginatedResult[models.ScheduledSend], error) {
 	req := r.http.NewRequest(http.MethodGet, r.path(accountID))
 	if params != nil {
-		if params.Page > 0 {
-			req.WithQuery("page", strconv.Itoa(params.Page))
-		}
-		if params.PerPage > 0 {
-			req.WithQuery("per-page", strconv.Itoa(params.PerPage))
-		}
+		applyPagination(req, params.Page, params.PerPage)
 		req.WithQuery("document_id", params.DocumentID)
 	}
 	return fetchPage[models.ScheduledSend](ctx, req)

@@ -187,3 +187,44 @@ func (r *AccountResource) UpdateIdentity(ctx context.Context, accountID string, 
 	accountID = resolveAccountID(accountID, r.accountID)
 	return fetch[models.AccountIdentity](ctx, r.http.NewRequest(http.MethodPut, "/accounts/"+url.PathEscape(accountID)+"/customer").WithBody(body))
 }
+
+func (r *AccountResource) retentionPath(accountID string) string {
+	return "/accounts/" + url.PathEscape(resolveAccountID(accountID, r.accountID)) + "/document-retention"
+}
+
+// GetDocumentRetention returns the workspace retention period. It requires an
+// owner's API key or user token and a plan with retention.
+// GET /accounts/{account_id}/document-retention.
+func (r *AccountResource) GetDocumentRetention(ctx context.Context, accountID string) (*models.DocumentRetentionSetting, error) {
+	return fetch[models.DocumentRetentionSetting](ctx, r.http.NewRequest(http.MethodGet, r.retentionPath(accountID)))
+}
+
+// SetDocumentRetention applies the period to all eligible finished documents
+// and returns the saved setting. A nil Period disables future hiding. Documents
+// already hidden remain scheduled for erasure. Requires an owner's API key or
+// user token and a plan with retention.
+// PUT /accounts/{account_id}/document-retention.
+func (r *AccountResource) SetDocumentRetention(ctx context.Context, accountID string, body *models.DocumentRetentionSetting) (*models.DocumentRetentionSetting, error) {
+	return fetch[models.DocumentRetentionSetting](ctx, r.http.NewRequest(http.MethodPut, r.retentionPath(accountID)).WithBody(body))
+}
+
+// ListHiddenDocuments returns restorable documents, most recently hidden first.
+// Only Page and PerPage apply (default 20, maximum 100). Requires an owner's
+// API key or user token on any plan.
+// GET /accounts/{account_id}/document-retention/hidden.
+func (r *AccountResource) ListHiddenDocuments(ctx context.Context, accountID string, params *models.ListParams) (*models.PaginatedResult[models.HiddenDocument], error) {
+	req := r.http.NewRequest(http.MethodGet, r.retentionPath(accountID)+"/hidden")
+	if params != nil {
+		applyPagination(req, params.Page, params.PerPage)
+	}
+	return fetchPage[models.HiddenDocument](ctx, req)
+}
+
+// RestoreHiddenDocument restores a retention-hidden document to its team and
+// exempts it from future hiding. Returns its retention state or 410 once erasure
+// starts. Requires an owner's API key or user token on any plan.
+// PUT /accounts/{account_id}/document-retention/hidden/{document_id}/restore.
+func (r *AccountResource) RestoreHiddenDocument(ctx context.Context, accountID, documentID string) (*models.DocumentRetention, error) {
+	path := r.retentionPath(accountID) + "/hidden/" + url.PathEscape(documentID) + "/restore"
+	return fetch[models.DocumentRetention](ctx, r.http.NewRequest(http.MethodPut, path))
+}

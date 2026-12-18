@@ -77,8 +77,8 @@ func (r *DocumentResource) List(ctx context.Context, accountID string, params *m
 }
 
 // Search returns matching Document payloads ordered by relevance with
-// X-Pagination metadata. The current contract uses search, status, envelope_id
-// and sort; method and tags are compatibility filters carried by ListParams. It requires
+// X-Pagination metadata. Set Expand to awaiting_certification to identify
+// fully signed documents waiting for certification. Search requires
 // client authentication and uses the default for an empty accountID.
 // GET /accounts/{account_id}/documents/search.
 func (r *DocumentResource) Search(ctx context.Context, accountID string, params *models.ListParams) (*models.PaginatedResult[models.Document], error) {
@@ -93,6 +93,9 @@ func (r *DocumentResource) listDocuments(ctx context.Context, accountID, suffix 
 	req := r.http.NewRequest(http.MethodGet, "/accounts/"+url.PathEscape(accountID)+suffix)
 	applyListParams(req, params)
 	if params != nil {
+		if suffix == "/documents/search" {
+			req.WithQuery("expand", params.Expand)
+		}
 		req.WithQuery("status", params.Status)
 		req.WithQuery("method", params.Method)
 		req.WithQuery("envelope_id", params.EnvelopeID)
@@ -470,4 +473,21 @@ func (r *DocumentResource) SetTeam(ctx context.Context, documentID string, teamI
 func (r *DocumentResource) DeleteIfUnassigned(ctx context.Context, documentID string) error {
 	_, err := r.http.NewRequest(http.MethodDelete, "/documents/"+url.PathEscape(documentID)).WithQuery("unassigned_only", "true").Execute(ctx, nil)
 	return err
+}
+
+// GetRetention returns the announced hiding date and exemption status.
+// Requires an owner's API key or user token and a plan with retention.
+// GET /documents/{document_id}/retention.
+func (r *DocumentResource) GetRetention(ctx context.Context, documentID string) (*models.DocumentRetention, error) {
+	path := "/documents/" + url.PathEscape(documentID) + "/retention"
+	return fetch[models.DocumentRetention](ctx, r.http.NewRequest(http.MethodGet, path))
+}
+
+// Keep permanently exempts a document from retention, cancels any announced
+// hiding and returns its retention state. Repeated calls have no further effect.
+// Requires an owner's API key or user token and a plan with retention.
+// PUT /documents/{document_id}/retention/keep.
+func (r *DocumentResource) Keep(ctx context.Context, documentID string) (*models.DocumentRetention, error) {
+	path := "/documents/" + url.PathEscape(documentID) + "/retention/keep"
+	return fetch[models.DocumentRetention](ctx, r.http.NewRequest(http.MethodPut, path))
 }

@@ -70,6 +70,10 @@ const (
 	NotificationPreferenceContractExpired NotificationPreference = "ContractExpired"
 	// NotificationPreferenceContractRenewed controls automatic contract-renewal email.
 	NotificationPreferenceContractRenewed NotificationPreference = "ContractRenewed"
+	// NotificationPreferencePlanLimitNear alerts owners nearing the monthly free document limit.
+	NotificationPreferencePlanLimitNear NotificationPreference = "PlanLimitNear"
+	// NotificationPreferencePlanLimitReached alerts owners when the monthly free document limit is spent.
+	NotificationPreferencePlanLimitReached NotificationPreference = "PlanLimitReached"
 )
 
 // NotificationPreferences maps notification codes to whether their email is enabled.

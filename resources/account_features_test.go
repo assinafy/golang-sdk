@@ -88,6 +88,13 @@ func TestAccountFeatureErrors(t *testing.T) {
 	ctx := context.Background()
 	r := NewAccountResource(h, "account")
 	for name, call := range map[string]func(string) error{
+		"get retention": func(id string) error { _, err := r.GetDocumentRetention(ctx, id); return err },
+		"set retention": func(id string) error {
+			_, err := r.SetDocumentRetention(ctx, id, &models.DocumentRetentionSetting{})
+			return err
+		},
+		"hidden documents": func(id string) error { _, err := r.ListHiddenDocuments(ctx, id, nil); return err },
+		"restore":          func(id string) error { _, err := r.RestoreHiddenDocument(ctx, id, "d"); return err },
 		"expanded account": func(id string) error { _, err := r.GetWithParams(ctx, id, nil); return err },
 		"usage":            func(id string) error { _, err := r.Usage(ctx, id); return err },
 		"get identity":     func(id string) error { _, err := r.GetIdentity(ctx, id); return err },
