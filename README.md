@@ -5,7 +5,7 @@
 [![CI](https://github.com/assinafy/golang-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/assinafy/golang-sdk/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/assinafy/golang-sdk/v2.svg)](https://pkg.go.dev/github.com/assinafy/golang-sdk/v2)
 
-Cliente Go, só com a biblioteca padrão, para as 166 operações de integração da [API Assinafy v1](https://api.assinafy.com.br/v1/docs),
+Cliente Go, só com a biblioteca padrão, para as 171 operações de integração da [API Assinafy v1](https://api.assinafy.com.br/v1/docs),
 autenticado por chave de API ou OAuth. Crie as credenciais no aplicativo.
 Requer Go 1.26+ e TLS 1.2+. Métodos, campos de requisição, respostas, autenticação e
 erros estão em [docs/API.md](docs/API.md).
@@ -120,7 +120,12 @@ func main() {
 		switch document.Status {
 		case models.StatusCertificated:
 			pdf = must(client.Documents.Download(ctx, document.ID, "certificated"))
-			if err := os.WriteFile("document-signed.pdf", pdf, 0o600); err != nil { log.Fatal(err) }
+			out := must(os.CreateTemp(".", "document-*-signed.pdf"))
+			_, writeErr := out.Write(pdf)
+			closeErr := out.Close()
+			if writeErr != nil { log.Fatal(writeErr) }
+			if closeErr != nil { log.Fatal(closeErr) }
+			fmt.Printf("pdf=%s\n", out.Name())
 			return
 		case models.StatusExpired, models.StatusRejectedBySigner,
 			models.StatusRejectedByUser, models.StatusFailed:
@@ -138,7 +143,11 @@ Guarde cada ID assim que for criado: upload, criação de signatário e convite 
 transacionais e não devem ser repetidos após um resultado de rede incerto. Reutilize
 um signatário existente porque o e-mail é único na conta. Assignments `collect`
 exigem `metadata_ready`, IDs de página e campos com coordenadas de 150 DPI.
-A assinatura `collect` usa imagens de assinatura e rubrica. O padrão é `virtual`.
+O método padrão é `virtual`. Para `collect`, confira `HasSignature` e `HasInitial` em
+`Signers.GetSelf`. As duas imagens são obrigatórias, mesmo sem campo de rubrica.
+Envie os arquivos que faltam com `Signers.UploadSignatureWithReuse` e os tipos
+`"signature"` e `"initial"`. Após a confirmação do signatário, preencha `Value`
+com o tipo de cada campo de imagem. O documento mantém as imagens usadas na assinatura.
 
 Para um campo `choice`, informe de 2 a 20 opções, como
 `Choices: &[]string{"Mensal", "Anual"}`. Use `Display: models.NullableValue("radio")`
@@ -190,6 +199,23 @@ documentos assinados por todos que aguardam certificação. Em `SignerDocuments.
 se `IsReadable` for falso, oriente o signatário a abrir o link do próprio documento.
 `PlanLimitNear` e `PlanLimitReached` controlam os avisos de consumo por e-mail
 em `Users.UpdateNotificationPreferences`.
+
+## Aprovação e troca de signatário
+
+Nos planos pagos, inclua `Approvers: []models.AssignmentApprover{{ID: reviewerID}}`
+na estimativa e na criação da solicitação. Use contatos distintos dos signatários.
+Após o OTP, consulte `Signers.GetWorkflow`. Para o papel `approver`, aguarde a
+decisão da pessoa e chame `Signers.Approve` com `models.SignOptions{}` ou
+`Assignments.Decline` com o motivo. Só informe `ScrolledToEnd: true` após a leitura
+até o fim. As assinaturas começam quando todos aprovam.
+
+Com `AllowHandoff: true` na solicitação ou no envelope, ofereça `Signers.Handoff`
+somente se `Handoff` vier preenchido. O signatário pode transferir uma vez para
+um novo contato. O remetente pode consultar `Assignments.PreviewReplacement` e
+chamar `Assignments.ReplaceSigner` com um contato existente e
+`MaxTotalCredits: &preview.Credits`. Nos dois casos, confirme os documentos,
+envie todos os IDs na ordem recebida e informe o motivo. Em caso de 409,
+consulte e confirme a lista novamente. Veja os [campos e as regras](docs/API.md#approvals-handoffs-and-replacements).
 
 ## Envelopes e assinatura incorporada
 
@@ -273,7 +299,7 @@ voltam como `[]byte` e devem ser gravados com permissões restritas.
 
 ## Referência e desenvolvimento
 
-- [docs/API.md](docs/API.md): 166 operações, payloads completos, paginação e binários.
+- [docs/API.md](docs/API.md): 171 operações, payloads completos, paginação e binários.
 - [Go Reference](https://pkg.go.dev/github.com/assinafy/golang-sdk/v2): todos os símbolos exportados.
 - [SECURITY.md](SECURITY.md): comunicação privada de vulnerabilidades.
 - Modelos, contratos, campos, templates, atividades e preferências estão na

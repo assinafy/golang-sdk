@@ -11,16 +11,82 @@ import (
 	"github.com/assinafy/golang-sdk/v2/models"
 )
 
+func TestSigningWorkflow(t *testing.T) {
+	ctx := t.Context()
+	query := url.Values{"signer-access-code": {"code"}}
+	runWireCases(t, []wireCase{
+		{name: "approver", method: http.MethodGet, path: "/signers/workflow", query: query,
+			response: `{"status":200,"data":{"role":"approver","handoff":null}}`,
+			want:     &models.SigningWorkflow{Role: "approver"},
+			call: func(h *internal.HTTPClient) (any, error) {
+				return NewSignerResource(h, "").GetWorkflow(ctx, "code")
+			}},
+		{name: "approve", method: http.MethodPost, path: "/signers/approve", query: query,
+			jsonBody: map[string]bool{}, response: `{"status":200,"data":[]}`,
+			call: func(h *internal.HTTPClient) (any, error) {
+				return nil, NewSignerResource(h, "").Approve(ctx, "code", models.SignOptions{})
+			}},
+		{name: "signer", method: http.MethodGet, path: "/signers/workflow", query: query,
+			response: `{"status":200,"data":{"role":"signer","handoff":{"documents":[{"id":"d","name":"Terms"}],"channels":["Email"],"credits":0}}}`,
+			want: &models.SigningWorkflow{Role: "signer", Handoff: &models.SignerReplacementPreview{
+				Documents: []models.PendingDocument{{ID: "d", Name: "Terms"}}, Channels: []string{"Email"},
+			}},
+			call: func(h *internal.HTTPClient) (any, error) {
+				return NewSignerResource(h, "").GetWorkflow(ctx, "code")
+			}},
+		{name: "handoff", method: http.MethodPost, path: "/signers/handoff", query: query,
+			jsonBody: map[string]any{"document_ids": []string{"d"}, "full_name": "Recipient", "email": "next@example.test", "reason": "New contact"},
+			response: `{"status":200,"data":[]}`,
+			call: func(h *internal.HTTPClient) (any, error) {
+				return nil, NewSignerResource(h, "").Handoff(ctx, "code", &models.SignerHandoffRequest{
+					DocumentIDs: []string{"d"}, FullName: "Recipient", Email: "next@example.test", Reason: "New contact",
+				})
+			}},
+	})
+}
+
+func TestWorkflowWritesRequireConfirmation(t *testing.T) {
+	ctx := t.Context()
+	h, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/redirect" {
+			t.Error("workflow decision was replayed")
+			return
+		}
+		if r.URL.Path == "/signers/handoff" {
+			assertNoClientAuth(t, r)
+			w.WriteHeader(http.StatusConflict)
+			writeJSONResponse(w, `{"status":409,"message":"Review the current document list before continuing."}`)
+			return
+		}
+		http.Redirect(w, r, "/redirect", http.StatusTemporaryRedirect)
+	})
+	signers := NewSignerResource(h, "")
+	if err := signers.Handoff(ctx, "code", &models.SignerHandoffRequest{DocumentIDs: []string{"stale"}}); !sdkerrors.IsStatusCode(err, http.StatusConflict) {
+		t.Fatalf("handoff conflict = %v", err)
+	}
+	if err := signers.Approve(ctx, "code", models.SignOptions{}); !sdkerrors.IsStatusCode(err, http.StatusTemporaryRedirect) {
+		t.Fatalf("approval redirect = %v", err)
+	}
+	if err := NewAssignmentResource(h).ReplaceSigner(ctx, "d", "s", &models.ReplaceSignerRequest{SignerID: "other"}); !sdkerrors.IsStatusCode(err, http.StatusTemporaryRedirect) {
+		t.Fatalf("replacement redirect = %v", err)
+	}
+}
+
 func TestScrollDeclaration(t *testing.T) {
 	ctx := t.Context()
 	opts := models.SignOptions{ScrolledToEnd: true}
 	query := url.Values{"signer-access-code": {"code"}, "scrolled_to_end": {"true"}}
 	runWireCases(t, []wireCase{
 		{name: "open", method: http.MethodGet, path: "/sign", query: url.Values{"signer-access-code": {"code"}, "expand": {"envelope,require_scroll_to_end"}},
-			response: `{"status":200,"data":{"id":"d","require_scroll_to_end":false}}`,
-			want:     &models.Document{ID: "d", RequireScrollToEnd: new(false)},
+			response: `{"status":200,"data":{"id":"d","require_scroll_to_end":false,"current_signer":{"role":"approver"}}}`,
+			want:     &models.Document{ID: "d", RequireScrollToEnd: new(false), CurrentSigner: &models.Signer{Role: "approver"}},
 			call: func(h *internal.HTTPClient) (any, error) {
 				return NewAssignmentResource(h).GetSigningInfoWithParams(ctx, "code", &models.SigningDocumentParams{Expand: "envelope,require_scroll_to_end"})
+			}},
+		{name: "approve", method: http.MethodPost, path: "/signers/approve", query: url.Values{"signer-access-code": {"code"}},
+			jsonBody: map[string]bool{"scrolled_to_end": true}, response: `{"status":200,"data":[]}`,
+			call: func(h *internal.HTTPClient) (any, error) {
+				return nil, NewSignerResource(h, "").Approve(ctx, "code", opts)
 			}},
 		{name: "single", method: http.MethodPost, path: "/documents/d/assignments/a", query: query,
 			jsonBody: []models.SignDocumentItem{}, response: `{"status":200,"data":{"id":"a"}}`, want: &models.Assignment{ID: "a"},

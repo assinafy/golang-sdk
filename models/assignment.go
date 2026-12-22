@@ -58,7 +58,7 @@ type Assignment struct {
 	Items []AssignmentItem `json:"items,omitempty"`
 	// Summary contains aggregate signer completion data when returned.
 	Summary *AssignmentSummary `json:"summary,omitempty"`
-	// SigningURLs contains one signer-specific URL per virtual-flow signer.
+	// SigningURLs lists invitations for participants in active steps.
 	SigningURLs []SigningURL `json:"signing_urls,omitempty"`
 	// CompletedAt is the nullable assignment-completion date-time.
 	CompletedAt *Timestamp `json:"completed_at,omitempty"`
@@ -97,7 +97,7 @@ type AssignmentSummary struct {
 	Signers []Signer `json:"signers"`
 }
 
-// SigningURL is one entry of the signing_urls array returned for virtual assignments.
+// SigningURL describes an active participant's invitation.
 type SigningURL struct {
 	// SignerID identifies the signer for whom URL was issued.
 	SignerID string `json:"signer_id"`
@@ -108,8 +108,20 @@ type SigningURL struct {
 	Embedded bool `json:"embedded"`
 }
 
+// AssignmentApprover reviews a document before signing begins on a paid plan.
+type AssignmentApprover struct {
+	// ID identifies a workspace contact distinct from every signer and other approver.
+	ID string `json:"id"`
+	// VerificationMethod selects Email (default) or Whatsapp for delivery and verification.
+	VerificationMethod string `json:"verification_method,omitempty"`
+}
+
 // CreateAssignmentRequest is the body for POST /documents/{id}/assignments.
 type CreateAssignmentRequest struct {
+	// Approvers must all approve before the first signing step. A rejection stops the document.
+	Approvers []AssignmentApprover `json:"approvers,omitempty"`
+	// AllowHandoff lets a verified Email or Whatsapp signer transfer once on a paid plan.
+	AllowHandoff bool `json:"allow_handoff,omitempty"`
 	// MaxTotalCredits rejects a cost above this ceiling before charging. A
 	// pointer to zero permits only zero-credit creation; nil omits the ceiling.
 	MaxTotalCredits *float64 `json:"max_total_credits,omitempty"`
@@ -141,6 +153,10 @@ type CreateAssignmentRequest struct {
 // POST /documents/{id}/assignments/estimate-cost. Include the same contact IDs
 // and capacities as creation when a signer acts in two capacities.
 type EstimateAssignmentCostRequest struct {
+	// Approvers lists reviewers whose invitations contribute to the estimate. Include signer IDs in Signers.
+	Approvers []AssignmentApprover `json:"approvers,omitempty"`
+	// AllowHandoff checks the plan's eligibility for signer transfers.
+	AllowHandoff bool `json:"allow_handoff,omitempty"`
 	// Method optionally selects the "virtual" or "collect" flow. Set it to
 	// the method you will use when creating the assignment for a matching estimate.
 	Method AssignmentMethod `json:"method,omitempty"`
@@ -324,8 +340,9 @@ type SignDocumentItem struct {
 	FieldID string `json:"fieldId"`
 	// PageID is the required document-page identifier.
 	PageID string `json:"pageId"`
-	// Value supplies text or an exact choice label. Signature and initial
-	// fields use stored images and signatureDate uses server time.
+	// Value supplies text or an exact choice label. For a signature or initial,
+	// send a nonempty value such as "signature" or "initial" after the signer
+	// confirms the image. Omit signatureDate items to use the signing time.
 	Value string `json:"value"`
 	// JSONValue overrides Value for a checkbox boolean, number or explicit null.
 	JSONValue *json.RawMessage `json:"-"`

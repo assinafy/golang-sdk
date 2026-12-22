@@ -15,6 +15,45 @@ import (
 	"github.com/assinafy/golang-sdk/v2/models"
 )
 
+func TestAssignmentWorkflow(t *testing.T) {
+	ctx := t.Context()
+	approvers := []models.AssignmentApprover{{ID: "a"}, {ID: "b", VerificationMethod: models.VerificationMethodWhatsApp}}
+	body := map[string]any{
+		"signers": []map[string]string{{"id": "s"}}, "allow_handoff": true,
+		"approvers": []map[string]string{{"id": "a"}, {"id": "b", "verification_method": "Whatsapp"}},
+	}
+	runWireCases(t, []wireCase{
+		{name: "estimate", method: http.MethodPost, path: "/documents/d/assignments/estimate-cost", authenticated: true,
+			jsonBody: body, response: `{"status":200,"data":{"total_credits":0.5}}`, want: &models.CostEstimate{TotalCredits: 0.5},
+			call: func(h *internal.HTTPClient) (any, error) {
+				return NewAssignmentResource(h).EstimateCostWithRequest(ctx, "d", &models.EstimateAssignmentCostRequest{
+					Signers: []models.EstimateAssignmentCostSigner{{ID: "s"}}, Approvers: approvers, AllowHandoff: true,
+				})
+			}},
+		{name: "create", method: http.MethodPost, path: "/documents/d/assignments", authenticated: true,
+			jsonBody: body, response: `{"status":200,"data":{"id":"assignment"}}`, want: &models.Assignment{ID: "assignment"},
+			call: func(h *internal.HTTPClient) (any, error) {
+				return NewAssignmentResource(h).Create(ctx, "d", &models.CreateAssignmentRequest{
+					Signers: []models.SignerReference{{ID: "s"}}, Approvers: approvers, AllowHandoff: true,
+				})
+			}},
+		{name: "preview", method: http.MethodGet, path: "/documents/d%2F1/signers/s%2F1/replacement", authenticated: true,
+			response: `{"status":200,"data":{"documents":[{"id":"d","name":"Terms"},{"id":"e","name":"Annex"}],"channels":["Whatsapp"],"credits":0.25}}`,
+			want:     &models.SignerReplacementPreview{Documents: []models.PendingDocument{{ID: "d", Name: "Terms"}, {ID: "e", Name: "Annex"}}, Channels: []string{"Whatsapp"}, Credits: 0.25},
+			call: func(h *internal.HTTPClient) (any, error) {
+				return NewAssignmentResource(h).PreviewReplacement(ctx, "d/1", "s/1")
+			}},
+		{name: "replace", method: http.MethodPost, path: "/documents/d%2F1/signers/s%2F1/replacement", authenticated: true,
+			jsonBody: map[string]any{"document_ids": []string{"d", "e"}, "signer_id": "next", "reason": "New contact", "max_total_credits": 0},
+			response: `{"status":200,"data":[]}`,
+			call: func(h *internal.HTTPClient) (any, error) {
+				return nil, NewAssignmentResource(h).ReplaceSigner(ctx, "d/1", "s/1", &models.ReplaceSignerRequest{
+					DocumentIDs: []string{"d", "e"}, SignerID: "next", Reason: "New contact", MaxTotalCredits: new(0.0),
+				})
+			}},
+	})
+}
+
 func TestDualCapacityEstimate(t *testing.T) {
 	h, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/documents/d/assignments/estimate-cost" || r.Header.Get("X-Api-Key") != "key" {
@@ -297,6 +336,8 @@ func TestAssignmentsSignSendsAccessCode(t *testing.T) {
 		checkJSONContract(t, w, r, []map[string]any{
 			{"itemId": "i", "fieldId": "choice", "pageId": "p", "value": "A"},
 			{"itemId": "j", "fieldId": "checkbox", "pageId": "p", "value": false},
+			{"itemId": "k", "fieldId": "sig", "pageId": "p", "value": "signature"},
+			{"itemId": "l", "fieldId": "init", "pageId": "p", "value": "initial"},
 		})
 		_, _ = io.WriteString(w, `{"status":200,"data":[]}`)
 	})
@@ -305,6 +346,8 @@ func TestAssignmentsSignSendsAccessCode(t *testing.T) {
 	err := a.Sign(context.Background(), "did", "aid", "code-1", []models.SignDocumentItem{
 		{ItemID: "i", FieldID: "choice", PageID: "p", Value: "A"},
 		{ItemID: "j", FieldID: "checkbox", PageID: "p", JSONValue: new(json.RawMessage("false"))},
+		{ItemID: "k", FieldID: "sig", PageID: "p", Value: "signature"},
+		{ItemID: "l", FieldID: "init", PageID: "p", Value: "initial"},
 	})
 	if err != nil {
 		t.Fatalf("Sign: %v", err)

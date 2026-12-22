@@ -5,7 +5,7 @@
 [![CI](https://github.com/assinafy/golang-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/assinafy/golang-sdk/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/assinafy/golang-sdk/v2.svg)](https://pkg.go.dev/github.com/assinafy/golang-sdk/v2)
 
-Zero-dependency Go client for the 166 integration operations of the [Assinafy API v1](https://api.assinafy.com.br/v1/docs),
+Zero-dependency Go client for the 171 integration operations of the [Assinafy API v1](https://api.assinafy.com.br/v1/docs),
 authenticated by API key or OAuth. Create credentials in the app.
 It requires Go 1.26+ and TLS 1.2+. See [docs/API.md](docs/API.md) for every method,
 request field, response, authentication mode, and declared error.
@@ -120,7 +120,12 @@ func main() {
 		switch document.Status {
 		case models.StatusCertificated:
 			pdf = must(client.Documents.Download(ctx, document.ID, "certificated"))
-			if err := os.WriteFile("document-signed.pdf", pdf, 0o600); err != nil { log.Fatal(err) }
+			out := must(os.CreateTemp(".", "document-*-signed.pdf"))
+			_, writeErr := out.Write(pdf)
+			closeErr := out.Close()
+			if writeErr != nil { log.Fatal(writeErr) }
+			if closeErr != nil { log.Fatal(closeErr) }
+			fmt.Printf("pdf=%s\n", out.Name())
 			return
 		case models.StatusExpired, models.StatusRejectedBySigner,
 			models.StatusRejectedByUser, models.StatusFailed:
@@ -138,7 +143,11 @@ Persist each ID as soon as it is created: upload, signer creation, and invitatio
 are not transactional and must not be repeated after an uncertain network result.
 Reuse an existing signer because email is unique within a workspace. `collect`
 assignments require `metadata_ready`, page IDs and fields using 150-DPI coordinates.
-Collect signing uses signature and initial images. The default method is `virtual`.
+The default method is `virtual`. For `collect`, check `HasSignature` and `HasInitial`
+on `Signers.GetSelf`. Both images are required even without an initials field.
+Upload missing files with `Signers.UploadSignatureWithReuse` using `"signature"`
+and `"initial"`. After the signer confirms, set each image item's `Value` to its
+field type. The document keeps the images used at signing.
 
 For a `choice` field, supply 2–20 labels, such as
 `Choices: &[]string{"Monthly", "Annual"}`. Use `Display: models.NullableValue("radio")`
@@ -188,6 +197,23 @@ Use `Documents.Search` with `Expand: "awaiting_certification"` to find fully sig
 documents waiting for certification. In `SignerDocuments.List`, if `IsReadable` is
 false, direct the signer to that document's own link. Use `PlanLimitNear` and
 `PlanLimitReached` in `Users.UpdateNotificationPreferences` for plan usage emails.
+
+## Approvals and signer changes
+
+On paid plans, include `Approvers: []models.AssignmentApprover{{ID: reviewerID}}`
+in the assignment estimate and creation request. Choose contacts outside the
+signer list. After OTP verification, call `Signers.GetWorkflow`. For the
+`approver` role, wait for the reviewer's decision and call `Signers.Approve` with
+`models.SignOptions{}` or `Assignments.Decline` with a reason. Set `ScrolledToEnd: true`
+only after the reviewer reaches the end. Signing starts once everyone approves.
+
+With `AllowHandoff: true` on an assignment or envelope, offer `Signers.Handoff`
+only when `Handoff` is non-nil. The signer can transfer once to a new contact.
+The sender can call `Assignments.PreviewReplacement` and then
+`Assignments.ReplaceSigner` with an existing contact and
+`MaxTotalCredits: &preview.Credits`. In both cases, confirm the documents,
+send every ID in the returned order and give a reason. On a 409, fetch and
+confirm the list again. See [fields and rules](docs/API.md#approvals-handoffs-and-replacements).
 
 ## Envelopes and embedded signing
 
@@ -271,7 +297,7 @@ them with restrictive permissions.
 
 ## Reference and development
 
-- [docs/API.md](docs/API.md): 166 operations, full payloads, pagination, and binaries.
+- [docs/API.md](docs/API.md): 171 operations, full payloads, pagination, and binaries.
 - [Go Reference](https://pkg.go.dev/github.com/assinafy/golang-sdk/v2): every exported symbol.
 - [SECURITY.md](SECURITY.md): private vulnerability reporting.
 - Models, contracts, fields, templates, activities, and preferences are in the

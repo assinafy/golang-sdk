@@ -4,6 +4,10 @@ import "encoding/json"
 
 // Signer is the canonical signer object.
 type Signer struct {
+	// Role is "approver" when CurrentSigner reviews the document without signing.
+	Role string `json:"role,omitempty"`
+	// AllowHandoff is the sender's permission. Check GetWorkflow for current eligibility.
+	AllowHandoff bool `json:"allow_handoff,omitempty"`
 	// Language is the signing page and email language (pt-BR or en), or nil until selected.
 	Language *string `json:"language"`
 	// Resource is the API resource discriminator when present.

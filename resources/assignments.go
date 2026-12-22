@@ -118,6 +118,27 @@ func validateAssignmentCertificateMethod(body *models.CreateAssignmentRequest) e
 	return nil
 }
 
+func replacementPath(documentID, signerID string) string {
+	return "/documents/" + url.PathEscape(documentID) + "/signers/" + url.PathEscape(signerID) + "/replacement"
+}
+
+// PreviewReplacement uses the original sender's workspace credentials to return
+// the ordered pending documents, required channels and immediate invitation cost.
+// GET /documents/{document_id}/signers/{signer_id}/replacement.
+func (r *AssignmentResource) PreviewReplacement(ctx context.Context, documentID, signerID string) (*models.SignerReplacementPreview, error) {
+	return fetch[models.SignerReplacementPreview](ctx, r.http.NewRequest(http.MethodGet, replacementPath(documentID, signerID)))
+}
+
+// ReplaceSigner uses the original sender's workspace credentials to move pending
+// requests from signerID to body.SignerID. The active step sends an invitation.
+// On a 409 error, refresh PreviewReplacement and confirm the scope and cost again.
+// POST /documents/{document_id}/signers/{signer_id}/replacement.
+func (r *AssignmentResource) ReplaceSigner(ctx context.Context, documentID, signerID string, body *models.ReplaceSignerRequest) error {
+	_, err := r.http.NewRequest(http.MethodPost, replacementPath(documentID, signerID)).
+		WithBody(body).WithoutReplay().Execute(ctx, nil)
+	return err
+}
+
 // ResendNotification uses client authentication, re-sends one signer's
 // invitation, and returns ResendNotificationResult. Delivery or balance failures
 // are returned as API errors.
@@ -202,9 +223,8 @@ func (r *AssignmentResource) sign(ctx context.Context, documentID, assignmentID,
 	return err
 }
 
-// Decline authenticates with signerAccessCode, sends the required decline_reason,
-// closes the signer's assignment as rejected, and returns only error, discarding
-// the documented empty data array.
+// Decline uses a signer or approver code to reject the document with the
+// required decline_reason. It discards the empty response array.
 // PUT /documents/{document_id}/assignments/{assignment_id}/reject.
 func (r *AssignmentResource) Decline(ctx context.Context, documentID, assignmentID, signerAccessCode, reason string) error {
 	body := map[string]string{"decline_reason": reason}

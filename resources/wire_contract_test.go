@@ -83,10 +83,10 @@ func TestDocumentedOperationWireContracts(t *testing.T) {
 		{
 			name: "signer current document", method: http.MethodGet, path: "/signers/signer%2F1/document",
 			query:    url.Values{"signer-access-code": {"sign-code"}},
-			response: `{"status":200,"data":{"id":"document-1","name":"Contract","status":"ready"}}`,
+			response: `{"status":200,"data":{"id":"document-1","name":"Contract","status":"ready","current_signer":{"allow_handoff":true}}}`,
 			call: func(httpClient *internal.HTTPClient) error {
 				got, err := NewSignerDocumentResource(httpClient).GetCurrent(ctx, "signer/1", "sign-code")
-				if err == nil && got.ID != "document-1" {
+				if err == nil && (got.ID != "document-1" || got.CurrentSigner == nil || !got.CurrentSigner.AllowHandoff) {
 					return fmt.Errorf("decoded current document = %+v", got)
 				}
 				return err

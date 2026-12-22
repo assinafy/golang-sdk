@@ -156,6 +156,9 @@ func TestSignerAccessCodeMethodsRejectEmptyCode(t *testing.T) {
 
 	opts := models.SignOptions{ScrolledToEnd: true}
 	calls := map[string]func(code string) error{
+		"Signers.GetWorkflow":                          func(c string) error { _, err := signers.GetWorkflow(ctx, c); return err },
+		"Signers.Approve":                              func(c string) error { return signers.Approve(ctx, c, opts) },
+		"Signers.Handoff":                              func(c string) error { return signers.Handoff(ctx, c, &models.SignerHandoffRequest{}) },
 		"Assignments.SignWithOptions":                  func(c string) error { _, err := assignments.SignWithOptions(ctx, "d", "a", c, nil, opts); return err },
 		"SignerDocuments.SignMultipleWithOptions":      func(c string) error { return documents.SignMultipleWithOptions(ctx, c, []string{"d"}, opts) },
 		"Signers.StartCertificateSignatureWithOptions": func(c string) error { _, err := signers.StartCertificateSignatureWithOptions(ctx, c, opts); return err },

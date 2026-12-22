@@ -92,6 +92,38 @@ func (r *SignerResource) GetSelf(ctx context.Context, signerAccessCode string) (
 		WithSignerAccessCode(signerAccessCode))
 }
 
+// GetWorkflow uses only the verified participant's code to return the current
+// role and the pending documents eligible for handoff. A nil Handoff disables transfer.
+// GET /signers/workflow.
+func (r *SignerResource) GetWorkflow(ctx context.Context, signerAccessCode string) (*models.SigningWorkflow, error) {
+	return fetch[models.SigningWorkflow](ctx, r.http.NewRequest(http.MethodGet, "/signers/workflow").
+		WithSignerAccessCode(signerAccessCode))
+}
+
+// Approve records a verified approver's explicit decision using only their code
+// and returns any error. Declare scrolling only after reaching the end. To reject,
+// use Assignments.Decline with the reason.
+// POST /signers/approve.
+func (r *SignerResource) Approve(ctx context.Context, signerAccessCode string, opts models.SignOptions) error {
+	body := map[string]bool{}
+	if opts.ScrolledToEnd {
+		body["scrolled_to_end"] = true
+	}
+	_, err := r.http.NewRequest(http.MethodPost, "/signers/approve").
+		WithSignerAccessCode(signerAccessCode).WithBody(body).WithoutReplay().Execute(ctx, nil)
+	return err
+}
+
+// Handoff uses only the verified signer's code to transfer all listed documents
+// once to a new recipient. Success expires the old pending links. On a 409 error,
+// read GetWorkflow again and ask the signer to confirm the new list.
+// POST /signers/handoff.
+func (r *SignerResource) Handoff(ctx context.Context, signerAccessCode string, body *models.SignerHandoffRequest) error {
+	_, err := r.http.NewRequest(http.MethodPost, "/signers/handoff").
+		WithSignerAccessCode(signerAccessCode).WithBody(body).WithoutReplay().Execute(ctx, nil)
+	return err
+}
+
 // GetTheme returns the sending workspace's branding using only the signer code.
 // Available before verification and after the document is deleted.
 // GET /sign/theme.
@@ -229,10 +261,9 @@ func (r *SignerResource) confirmData(ctx context.Context, documentID, signerAcce
 	return err
 }
 
-// UploadSignature authenticates with signerAccessCode, sends raw PNG or JPEG bytes for
-// the requested signature type (for example, signature or initial), stores the
-// image on the signer, and discards the empty response array. Documents use the
-// stored image when certificated, including documents already signed.
+// UploadSignature uses the signer code to store a raw PNG or JPEG as "signature"
+// or "initial" and discards the empty response array. Collect signing needs both
+// images. Each completed signature retains the images used to sign it.
 // POST /signature.
 func (r *SignerResource) UploadSignature(ctx context.Context, signerAccessCode, signatureType string, image []byte) error {
 	contentType, err := validateSignatureImage(image)
