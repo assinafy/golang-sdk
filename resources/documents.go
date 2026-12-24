@@ -76,7 +76,7 @@ func (r *DocumentResource) List(ctx context.Context, accountID string, params *m
 	return r.listDocuments(ctx, accountID, "/documents", params)
 }
 
-// Search returns matching Document payloads ordered by relevance with
+// Search returns compact Document payloads ordered by name or updated_at with
 // X-Pagination metadata. Set Expand to awaiting_certification to identify
 // fully signed documents waiting for certification. Search requires
 // client authentication and uses the default for an empty accountID.
@@ -91,19 +91,22 @@ func (r *DocumentResource) listDocuments(ctx context.Context, accountID, suffix 
 	accountID = resolveAccountID(accountID, r.accountID)
 
 	req := r.http.NewRequest(http.MethodGet, "/accounts/"+url.PathEscape(accountID)+suffix)
+	if suffix == "/documents/search" && params != nil {
+		req.WithQuery("expand", params.Expand)
+	}
+	return documentPage(ctx, req, params, true)
+}
+
+func documentPage(ctx context.Context, req *internal.Request, params *models.ListParams, workspace bool) (*models.PaginatedResult[models.Document], error) {
 	applyListParams(req, params)
 	if params != nil {
-		if suffix == "/documents/search" {
-			req.WithQuery("expand", params.Expand)
-		}
 		req.WithQuery("status", params.Status)
 		req.WithQuery("method", params.Method)
 		req.WithQuery("envelope_id", params.EnvelopeID)
-		if len(params.Tags) > 0 {
+		if workspace {
 			req.WithQuery("tags", strings.Join(params.Tags, ","))
 		}
 	}
-
 	return fetchPage[models.Document](ctx, req)
 }
 
@@ -306,6 +309,14 @@ func (r *DocumentResource) CreateFromTemplate(ctx context.Context, accountID, te
 // assignment collect.
 // POST /accounts/{account_id}/templates/{template_id}/documents/estimate-cost.
 func (r *DocumentResource) EstimateCostFromTemplate(ctx context.Context, accountID, templateID string, signers []models.TemplateSigner) (*models.CostEstimate, error) {
+	return r.EstimateCostFromTemplateWithOptions(ctx, accountID, templateID, signers, nil)
+}
+
+// EstimateCostFromTemplateWithOptions uses workspace credentials to estimate
+// the signer roles and channels. Only RequireSignatureImage is sent from opts.
+// The image requirement does not affect the price.
+// POST /accounts/{account_id}/templates/{template_id}/documents/estimate-cost.
+func (r *DocumentResource) EstimateCostFromTemplateWithOptions(ctx context.Context, accountID, templateID string, signers []models.TemplateSigner, opts *models.CreateDocumentFromTemplateOptions) (*models.CostEstimate, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
 	if err := r.requireVirtualTemplateCertificate(ctx, accountID, templateID, signers); err != nil {
 		return nil, err
@@ -328,6 +339,9 @@ func (r *DocumentResource) EstimateCostFromTemplate(ctx context.Context, account
 	}
 
 	body := map[string]any{"signers": estimateSigners}
+	if opts != nil && opts.RequireSignatureImage {
+		body["require_signature_image"] = true
+	}
 	path := templatePath(accountID, templateID) + "/documents/estimate-cost"
 	return fetch[models.CostEstimate](ctx, r.http.NewRequest(http.MethodPost, path).WithBody(body))
 }

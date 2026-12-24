@@ -13,25 +13,54 @@ import (
 	"github.com/assinafy/golang-sdk/v2/models"
 )
 
-func TestSignerDocumentsSearchAllUsesDocumentedQuery(t *testing.T) {
+func TestSignerDocumentsSearchAllFollowsPages(t *testing.T) {
+	pages := []string{"1", "2"}
 	httpClient, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.EscapedPath() != "/signers/s1/documents/search" {
 			t.Errorf("request = %s %s", r.Method, r.URL.EscapedPath())
 		}
 		assertNoClientAuth(t, r)
-		want := url.Values{"search": {"contract"}, "signer-access-code": {"code1"}}
+		if len(pages) == 0 {
+			t.Error("unexpected extra page")
+			http.Error(w, "extra page", http.StatusBadRequest)
+			return
+		}
+		page := pages[0]
+		pages = pages[1:]
+		want := url.Values{"search": {"contract"}, "signer-access-code": {"code1"}, "page": {page}, "per-page": {"20"}}
 		if got := r.URL.Query(); !reflect.DeepEqual(got, want) {
 			t.Errorf("query = %v, want %v", got, want)
 		}
-		writeJSONResponse(w, `{"status":200,"data":[{"id":"d1","name":"contract.pdf","status":"ready"}]}`)
+		w.Header().Set("X-Pagination-Page-Count", "2")
+		writeJSONResponse(w, `{"status":200,"data":[{"id":"d`+page+`"}]}`)
 	})
 
 	docs, err := NewSignerDocumentResource(httpClient).SearchAll(context.Background(), "s1", "code1", "contract")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(docs) != 1 || docs[0].ID != "d1" {
+	if len(docs) != 2 || docs[0].ID != "d1" || docs[1].ID != "d2" {
 		t.Fatalf("documents = %+v", docs)
+	}
+}
+
+func TestSignerDocumentSearchPageError(t *testing.T) {
+	h, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Api-Key") != "key" || r.URL.Query().Get("tags") != "a,b" || r.URL.Query().Get("per-page") != "50" {
+			t.Errorf("request = %s", r.URL)
+		}
+		if r.URL.Query().Get("page") == "1" {
+			w.Header().Set("X-Pagination-Page-Count", "2")
+			writeJSONResponse(w, `{"status":200,"data":[{"id":"doc"}]}`)
+			return
+		}
+		w.WriteHeader(http.StatusTooManyRequests)
+		writeJSONResponse(w, `{"status":429,"message":"Rate limit exceeded"}`)
+	})
+	params := &models.ListParams{Tags: []string{"a", "b"}, PerPage: 99}
+	docs, err := NewSignerDocumentResource(h).SearchAsWorkspaceWithParams(t.Context(), "s1", params)
+	if !sdkerrors.IsStatusCode(err, http.StatusTooManyRequests) || docs != nil || params.Page != 0 || params.PerPage != 99 {
+		t.Fatalf("documents = %v, error = %v, params = %+v", docs, err, params)
 	}
 }
 

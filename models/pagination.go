@@ -31,7 +31,8 @@ type ListParams struct {
 	// EnvelopeID limits workspace or signer document lists/searches to members
 	// of one envelope. Other resource methods ignore it.
 	EnvelopeID string
-	// Page is one-based; values less than one default to 1.
+	// Page is one-based. Zero starts at page 1 and lets signer document
+	// searches that return slices follow all matching pages.
 	Page int
 	// PerPage defaults to 20. Most lists cap it at 50. ListHiddenDocuments accepts 100.
 	PerPage int
@@ -39,12 +40,13 @@ type ListParams struct {
 	Search string
 	// Sort is an optional endpoint-specific sort expression.
 	Sort string
-	// Status is an optional document, template, or signer-document status filter.
+	// Status filters documents or templates. Document lists and searches
+	// accept comma-separated statuses and match any of them.
 	Status string
 	// Method is an optional assignment-method filter such as "virtual" or "collect".
 	Method string
 	// Tags filters by tag ID with AND semantics (a record must carry all of
-	// them). Sent as a comma-separated list. Applies to documents and templates.
+	// them). Applies to documents and templates with workspace credentials.
 	Tags []string
 }
 

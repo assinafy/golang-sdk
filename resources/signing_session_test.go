@@ -2,6 +2,7 @@ package resources
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"testing"
@@ -109,6 +110,43 @@ func TestScrollDeclaration(t *testing.T) {
 				return NewSignerResource(h, "").CompleteCertificateSignatureWithOptions(ctx, "code", &models.CompleteCertificateSignatureRequest{Token: "t"}, opts)
 			}},
 	})
+}
+
+func TestRequiredSignatureImage(t *testing.T) {
+	uploaded := false
+	h, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		assertNoClientAuth(t, r)
+		if r.URL.Query().Get("signer-access-code") != "code" {
+			t.Error("missing signer access code")
+		}
+		if r.URL.Path == "/signature" && r.URL.Query().Get("type") == "signature" {
+			uploaded = true
+		}
+		if !uploaded {
+			w.WriteHeader(http.StatusBadRequest)
+			writeJSONResponse(w, `{"status":400,"code":"SignatureMissing"}`)
+			return
+		}
+		writeJSONResponse(w, `{"status":200,"data":[]}`)
+	})
+	ctx := t.Context()
+	batch := NewSignerDocumentResource(h)
+	ids := []string{"d", "d2"}
+	for _, err := range []error{
+		NewAssignmentResource(h).Sign(ctx, "d", "a", "code", nil),
+		batch.SignMultiple(ctx, "code", ids),
+	} {
+		var apiErr *sdkerrors.APIError
+		if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusBadRequest || apiErr.Code != "SignatureMissing" {
+			t.Fatalf("signing without an image = %v", err)
+		}
+	}
+	if err := NewSignerResource(h, "").UploadSignatureWithReuse(ctx, "code", "signature", false, []byte("\x89PNG\r\n\x1a\n")); err != nil {
+		t.Fatal(err)
+	}
+	if err := batch.SignMultiple(ctx, "code", ids); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestSignerSessionOperations(t *testing.T) {
@@ -224,17 +262,37 @@ func TestSignerSessionOperations(t *testing.T) {
 	}
 }
 
-func TestAssignmentSpendingCeilingAndEmbeddedSigner(t *testing.T) {
+func TestAssignmentRecoveryWithSpendingCeilingAndEmbeddedSigner(t *testing.T) {
+	inFlight := true
 	h, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		checkJSONContract(t, w, r, map[string]any{"method": "virtual", "max_total_credits": 0, "signers": []any{map[string]any{"id": "s", "embedded": true}}})
+		if r.Method != http.MethodPost || r.URL.Path != "/documents/d/assignments" || r.Header.Get("Idempotency-Key") != "attempt-1" {
+			t.Errorf("assignment request = %s %s with key %q", r.Method, r.URL, r.Header.Get("Idempotency-Key"))
+		}
+		checkJSONContract(t, w, r, map[string]any{"method": "virtual", "require_signature_image": true, "max_total_credits": 0, "signers": []any{map[string]any{"id": "s", "embedded": true}}})
+		if inFlight {
+			inFlight = false
+			w.WriteHeader(http.StatusConflict)
+			writeJSONResponse(w, `{"status":409,"code":"IdempotencyKeyInUse"}`)
+			return
+		}
 		writeJSONResponse(w, `{"status":200,"data":{"id":"a","signing_urls":[{"signer_id":"s","url":null,"embedded":true}]}}`)
 	})
 	zero := 0.0
-	result, err := NewAssignmentResource(h).Create(context.Background(), "d", &models.CreateAssignmentRequest{Method: models.MethodVirtual, MaxTotalCredits: &zero, Signers: []models.SignerReference{{ID: "s", Embedded: true}}})
+	assignments := NewAssignmentResource(h)
+	req := &models.CreateAssignmentRequest{
+		Method: models.MethodVirtual, IdempotencyKey: "attempt-1", RequireSignatureImage: true,
+		MaxTotalCredits: &zero, Signers: []models.SignerReference{{ID: "s", Embedded: true}},
+	}
+	result, err := assignments.Create(t.Context(), "d", req)
+	var conflict *sdkerrors.APIError
+	if result != nil || !errors.As(err, &conflict) || conflict.StatusCode != http.StatusConflict || conflict.Code != "IdempotencyKeyInUse" {
+		t.Fatalf("in-flight assignment = %v, error = %v", result, err)
+	}
+	result, err = assignments.Create(t.Context(), "d", req)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(result.SigningURLs) != 1 || result.SigningURLs[0].URL != "" || !result.SigningURLs[0].Embedded {
+	if result.ID != "a" || len(result.SigningURLs) != 1 || result.SigningURLs[0].URL != "" || !result.SigningURLs[0].Embedded {
 		t.Fatal("embedded URL response lost")
 	}
 }
@@ -244,11 +302,11 @@ func TestTemplateIdempotencyAndSpendingCeiling(t *testing.T) {
 		if r.Header.Get("Idempotency-Key") != "attempt-1" {
 			t.Error("idempotency key missing")
 		}
-		checkJSONContract(t, w, r, map[string]any{"max_total_credits": 0, "signers": []any{map[string]any{"id": "s", "role_id": "role", "sign_as": "Witness", "embedded": true}}})
+		checkJSONContract(t, w, r, map[string]any{"max_total_credits": 0, "require_signature_image": true, "signers": []any{map[string]any{"id": "s", "role_id": "role", "sign_as": "Witness", "embedded": true}}})
 		writeJSONResponse(w, `{"status":200,"data":{"id":"d"}}`)
 	})
 	zero := 0.0
-	_, err := NewDocumentResource(h, "account").CreateFromTemplate(context.Background(), "", "template", []models.TemplateSigner{{ID: "s", RoleID: "role", SignAs: models.SignerCapacityWitness, Embedded: true}}, &models.CreateDocumentFromTemplateOptions{IdempotencyKey: "attempt-1", MaxTotalCredits: &zero})
+	_, err := NewDocumentResource(h, "account").CreateFromTemplate(context.Background(), "", "template", []models.TemplateSigner{{ID: "s", RoleID: "role", SignAs: models.SignerCapacityWitness, Embedded: true}}, &models.CreateDocumentFromTemplateOptions{IdempotencyKey: "attempt-1", MaxTotalCredits: &zero, RequireSignatureImage: true})
 	if err != nil {
 		t.Fatal(err)
 	}

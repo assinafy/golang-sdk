@@ -106,6 +106,7 @@ func main() {
 	assignment := must(client.Assignments.Create(ctx, document.ID,
 		&models.CreateAssignmentRequest{
 			Method: models.MethodVirtual, MaxTotalCredits: &estimate.TotalCredits,
+			IdempotencyKey: "sign-" + document.ID,
 			Signers: []models.SignerReference{{
 				ID: signer.ID, VerificationMethod: models.VerificationMethodEmail,
 				NotificationMethods: []string{models.NotificationMethodEmail},
@@ -139,9 +140,12 @@ func main() {
 }
 ```
 
-Guarde cada ID assim que for criado: upload, criação de signatário e convite não são
-transacionais e não devem ser repetidos após um resultado de rede incerto. Reutilize
-um signatário existente porque o e-mail é único na conta. Assignments `collect`
+Guarde cada ID assim que o receber. Se perder a resposta de `Assignments.Create`,
+use o mesmo documento e a mesma `IdempotencyKey` para recuperar a solicitação sem
+novo convite ou cobrança. Com OAuth, peça `documents:write` e `documents:read`.
+Sem a chave, consulte o documento antes de tentar de novo. Repetir o upload cria outro documento.
+
+Reutilize um signatário existente porque o e-mail é único na conta. Assignments `collect`
 exigem `metadata_ready`, IDs de página e campos com coordenadas de 150 DPI.
 O método padrão é `virtual`. Para `collect`, confira `HasSignature` e `HasInitial` em
 `Signers.GetSelf`. As duas imagens são obrigatórias, mesmo sem campo de rubrica.
@@ -180,6 +184,11 @@ OpenAPI publicada. `Documents.GetAsSigner`, `DownloadAsSigner`, `ThumbnailAsSign
 `DownloadPageAsSigner` dão acesso às representações permitidas ao signatário. O SDK
 nunca mistura o código do signatário com credenciais da conta.
 
+Use `RequireSignatureImage: true` na solicitação, no envelope ou na criação por
+modelo para exigir a imagem da assinatura virtual. A regra vale para envios agendados.
+Uma imagem já salva é suficiente. Em caso de `SignatureMissing`, peça ao signatário
+a imagem e envie-a com `Signers.UploadSignatureWithReuse`. Certificados dispensam a imagem.
+
 Para exigir a rolagem até o fim, defina `RequireScrollToEnd: true` na solicitação
 de assinatura. Na página própria, use `GetSigningInfoWithParams` com
 `Expand: "require_scroll_to_end"`. Só depois de o signatário chegar ao fim, envie
@@ -199,6 +208,16 @@ documentos assinados por todos que aguardam certificação. Em `SignerDocuments.
 se `IsReadable` for falso, oriente o signatário a abrir o link do próprio documento.
 `PlanLimitNear` e `PlanLimitReached` controlam os avisos de consumo por e-mail
 em `Users.UpdateNotificationPreferences`.
+
+Use `models.NotificationPreferenceSignerEmailFailed` nas preferências de e-mail do
+usuário e na política da conta para avisar sobre falhas na entrega de convites.
+Acompanhe cada assinatura com `signer_signed_document`. Em solicitações com
+verificação por e-mail, o signatário pode assinar pela conta Assinafy com e-mail
+confirmado, sem digitar o código nem gerar o evento `signer_email_verified`.
+
+Para consultar uma página de documentos resumidos, use `SignerDocuments.Search` com
+o código do signatário ou `SearchPageAsWorkspace` com as credenciais da conta.
+[Filtros e paginação](docs/API.md#document-filters-and-pagination).
 
 ## Aprovação e troca de signatário
 
@@ -281,6 +300,11 @@ Peça somente os escopos necessários. `offline_access` habilita refresh; docume
 modelos, conta, webhooks, OpenID, perfil e e-mail têm constantes próprias. Descoberta
 fica em `DiscoverProtectedResource` e `DiscoverAuthorizationServer`, validando
 `resource` e `issuer` sem redirecionamentos. Endpoints externos exigem HTTPS.
+
+Em um erro 403, `errors.InsufficientScope` pode indicar permissão ausente com nome
+de escopo vazio. Confira os escopos da operação antes de reconectar.
+`oauth.Config.UserInfo` exige `openid`. Consulte `oauth.ErrorCode` para identificar
+`oauth.ErrCodeInsufficientScope`.
 
 ## Webhooks e operação segura
 

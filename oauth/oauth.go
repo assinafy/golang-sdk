@@ -132,7 +132,7 @@ const ChallengeMethod = "S256"
 // Config.ExchangeToken and Token.IssuedTokenType.
 const TokenTypeAccessToken = "urn:ietf:params:oauth:token-type:access_token" // #nosec G101 -- Public RFC 8693 token-type identifier.
 
-// RFC 6749 and RFC 8707 error codes returned by the authorization server.
+// OAuth error codes returned by the authorization server and UserInfo.
 // Use Error.Code to identify them.
 const (
 	// ErrCodeAccessDenied means the user declined the approval screen.
@@ -149,6 +149,8 @@ const (
 	ErrCodeInvalidRequest = "invalid_request"
 	// ErrCodeInvalidScope means a scope the application is not registered for, or none.
 	ErrCodeInvalidScope = "invalid_scope"
+	// ErrCodeInsufficientScope means the token lacks a required scope, such as openid for UserInfo.
+	ErrCodeInsufficientScope = "insufficient_scope"
 	// ErrCodeInvalidTarget means the resource indicator is not one this server
 	// issues tokens for, or disagrees with the authorized value.
 	ErrCodeInvalidTarget = "invalid_target"
@@ -213,7 +215,7 @@ var (
 // token, refresh or revocation request with a flat {error, error_description}
 // object rather than the API's usual envelope.
 type Error struct {
-	// Code is the RFC 6749 error code, such as invalid_grant or invalid_client.
+	// Code is the OAuth error code, such as invalid_grant or invalid_client.
 	Code string `json:"error"`
 	// Description is the server's human-readable explanation. It never reveals
 	// whether a client_id or token exists.
@@ -242,7 +244,7 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("assinafy/oauth: %s: %s (status %d)", e.Code, e.Description, e.StatusCode)
 }
 
-// ErrorCode returns the RFC 6749 error code carried by err, or "" when err is
+// ErrorCode returns the OAuth error code carried by err, or "" when err is
 // not an OAuth error. Use it to tell a user declining (ErrCodeAccessDenied)
 // apart from a connection that must be re-established (ErrCodeInvalidGrant).
 func ErrorCode(err error) string {
@@ -799,11 +801,15 @@ func newResponseError(statusCode int, headers http.Header, body []byte) error {
 	}
 
 	var envelope struct {
+		Code    string `json:"code"`
 		Message string `json:"message"`
 	}
-	oauthErr.Code = "invalid_request"
+	oauthErr.Code = ErrCodeInvalidRequest
+	if json.Unmarshal(body, &envelope) == nil && statusCode == http.StatusForbidden && envelope.Code == "InsufficientScope" {
+		oauthErr.Code = ErrCodeInsufficientScope
+	}
 	switch {
-	case json.Unmarshal(body, &envelope) == nil && envelope.Message != "":
+	case envelope.Message != "":
 		oauthErr.Description = envelope.Message
 	case len(body) > 0:
 		oauthErr.Description = string(body)

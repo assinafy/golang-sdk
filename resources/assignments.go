@@ -50,6 +50,9 @@ func (r *AssignmentResource) List(ctx context.Context, params *models.ListParams
 // Create sends CreateAssignmentRequest for an authenticated document and returns
 // the created Assignment. It starts the virtual or collect signing workflow and
 // can dispatch signer notifications. An omitted method defaults to virtual.
+// Set IdempotencyKey before the first attempt and reuse it on the same document
+// after a lost response. OAuth needs documents:read in addition to documents:write
+// for the API to honor the key.
 // An explicit non-virtual method for a DigitalCertificate signer returns
 // errors.ErrDigitalCertificateRequiresVirtual before a request.
 // POST /documents/{document_id}/assignments.
@@ -58,7 +61,11 @@ func (r *AssignmentResource) Create(ctx context.Context, documentID string, body
 		return nil, err
 	}
 	path := "/documents/" + url.PathEscape(documentID) + "/assignments"
-	return fetch[models.Assignment](ctx, r.http.NewRequest(http.MethodPost, path).WithBody(body))
+	req := r.http.NewRequest(http.MethodPost, path).WithBody(body)
+	if body != nil && body.IdempotencyKey != "" {
+		req.WithHeader("Idempotency-Key", body.IdempotencyKey).WithoutReplay()
+	}
+	return fetch[models.Assignment](ctx, req)
 }
 
 // EstimateCost sends the creation-shaped CreateAssignmentRequest using client
@@ -188,8 +195,9 @@ func (r *AssignmentResource) ResetExpirationWithRequest(ctx context.Context, doc
 
 // Sign authenticates with signerAccessCode, sends the SignDocumentItem array,
 // records the signer's submitted values, and discards the returned Assignment.
-// Virtual signing requires confirmed data; collect requires stored signature
-// and initial images. Use SignAndGet to retain the signer-facing response.
+// Virtual signing requires confirmed data and, when RequireSignatureImage is
+// set, a signature image. Collect requires both signature and initial images.
+// Use SignAndGet to retain the signer-facing response.
 // POST /documents/{document_id}/assignments/{assignment_id}.
 func (r *AssignmentResource) Sign(ctx context.Context, documentID, assignmentID, signerAccessCode string, items []models.SignDocumentItem) error {
 	return r.sign(ctx, documentID, assignmentID, signerAccessCode, items, models.SignOptions{}, nil)
@@ -197,8 +205,9 @@ func (r *AssignmentResource) Sign(ctx context.Context, documentID, assignmentID,
 
 // SignAndGet signs using only signerAccessCode and returns the signer-facing
 // Assignment: its own items, no signing URLs and redacted other-party contacts.
-// Virtual signing needs confirmed data and an empty items array; collect needs
-// signature and initial images. DigitalCertificate uses its separate handshake.
+// For virtual signing, confirm data and send an empty items array. On
+// SignatureMissing, supply the signer's image with UploadSignatureWithReuse.
+// Collect needs both images. DigitalCertificate uses its separate handshake.
 // Repeating a completed signature returns the current assignment without changes.
 // POST /documents/{document_id}/assignments/{assignment_id}.
 func (r *AssignmentResource) SignAndGet(ctx context.Context, documentID, assignmentID, signerAccessCode string, items []models.SignDocumentItem) (*models.Assignment, error) {

@@ -23,13 +23,14 @@ func TestScheduledSendsWire(t *testing.T) {
 		call                     func(*ScheduledSendResource) (*models.ScheduledSend, error)
 	}{
 		{"assignment", "POST", "/documents/doc%2F1/scheduled-sends",
-			`{"method":"virtual","require_scroll_to_end":true,"allow_handoff":true,"approvers":[{"id":"a"}],
+			`{"method":"virtual","require_scroll_to_end":true,"require_signature_image":true,"allow_handoff":true,"approvers":[{"id":"a"}],
 			"signers":[{"id":"signer","sign_as":"Witness"}],"max_total_credits":0,
 			"expires_at":"2026-12-02T12:00:00Z","send_at":"2026-12-01T12:00:00Z"}`,
 			func(r *ScheduledSendResource) (*models.ScheduledSend, error) {
 				return r.CreateAssignment(ctx, "doc/1", &models.ScheduleAssignmentRequest{
 					CreateAssignmentRequest: models.CreateAssignmentRequest{
 						Method: models.MethodVirtual, RequireScrollToEnd: true, AllowHandoff: true,
+						RequireSignatureImage: true, IdempotencyKey: "ignored",
 						Approvers:       []models.AssignmentApprover{{ID: "a"}},
 						Signers:         []models.SignerReference{{ID: "signer", SignAs: models.SignerCapacityWitness}},
 						MaxTotalCredits: &zero, ExpiresAt: &expiry,
@@ -38,12 +39,12 @@ func TestScheduledSendsWire(t *testing.T) {
 				})
 			}},
 		{"envelope", "POST", "/accounts/default/scheduled-sends",
-			`{"name":"Batch","allow_handoff":true,"signers":[{"id":"signer"}],
+			`{"name":"Batch","allow_handoff":true,"require_signature_image":true,"signers":[{"id":"signer"}],
 			"documents":[{"id":"doc","signer_ids":["signer"]}],"max_total_credits":0,"send_at":1796126400}`,
 			func(r *ScheduledSendResource) (*models.ScheduledSend, error) {
 				return r.CreateEnvelope(ctx, "", &models.ScheduleEnvelopeRequest{
 					CreateEnvelopeRequest: models.CreateEnvelopeRequest{
-						Name: "Batch", AllowHandoff: true, MaxTotalCredits: &zero, IdempotencyKey: "ignored",
+						Name: "Batch", AllowHandoff: true, RequireSignatureImage: true, MaxTotalCredits: &zero, IdempotencyKey: "ignored",
 						Signers:   []models.EnvelopeSigner{{ID: "signer"}},
 						Documents: []models.EnvelopeDocumentRequest{{ID: "doc", SignerIDs: []string{"signer"}}},
 					},

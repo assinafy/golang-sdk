@@ -60,6 +60,8 @@ const (
 	NotificationPreferenceDocumentProcessingFailed NotificationPreference = "DocumentProcessingFailed"
 	// NotificationPreferenceTemplateProcessingFailed controls template-failure email.
 	NotificationPreferenceTemplateProcessingFailed NotificationPreference = "TemplateProcessingFailed"
+	// NotificationPreferenceSignerEmailFailed alerts the sender when a signing invitation email fails.
+	NotificationPreferenceSignerEmailFailed NotificationPreference = "SignerEmailFailed"
 	// NotificationPreferenceSignerWhatsAppFailed controls WhatsApp-failure email.
 	NotificationPreferenceSignerWhatsAppFailed NotificationPreference = "SignerWhatsappFailed"
 	// NotificationPreferenceContractRenewalNotice controls contract notice-period email.

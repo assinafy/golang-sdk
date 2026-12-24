@@ -106,6 +106,7 @@ func main() {
 	assignment := must(client.Assignments.Create(ctx, document.ID,
 		&models.CreateAssignmentRequest{
 			Method: models.MethodVirtual, MaxTotalCredits: &estimate.TotalCredits,
+			IdempotencyKey: "sign-" + document.ID,
 			Signers: []models.SignerReference{{
 				ID: signer.ID, VerificationMethod: models.VerificationMethodEmail,
 				NotificationMethods: []string{models.NotificationMethodEmail},
@@ -139,8 +140,11 @@ func main() {
 }
 ```
 
-Persist each ID as soon as it is created: upload, signer creation, and invitation
-are not transactional and must not be repeated after an uncertain network result.
+Save each ID as soon as you receive it. After a lost response from `Assignments.Create`,
+reuse the same document ID and `IdempotencyKey` to retrieve the assignment without a
+second invitation or charge. OAuth needs both `documents:write` and `documents:read`.
+Check the document before trying again without a key. Repeating the upload creates a new document.
+
 Reuse an existing signer because email is unique within a workspace. `collect`
 assignments require `metadata_ready`, page IDs and fields using 150-DPI coordinates.
 The default method is `virtual`. For `collect`, check `HasSignature` and `HasInitial`
@@ -180,6 +184,11 @@ description. `Documents.GetAsSigner`, `DownloadAsSigner`, `ThumbnailAsSigner`, a
 `DownloadPageAsSigner` expose the renderings available to the signer. The SDK never
 mixes signer codes with workspace credentials.
 
+Set `RequireSignatureImage: true` on an assignment, envelope or template document
+to require an image for virtual signing. This also applies to scheduled sends.
+An existing image counts. On `SignatureMissing`, let the signer provide an image
+through `Signers.UploadSignatureWithReuse`. Certificate signers need no image.
+
 Set `RequireScrollToEnd: true` on an assignment to require scrolling. On a
 custom page, call `GetSigningInfoWithParams` with `Expand: "require_scroll_to_end"`.
 Only after the signer reaches the end, pass `models.SignOptions{ScrolledToEnd: true}`
@@ -197,6 +206,14 @@ Use `Documents.Search` with `Expand: "awaiting_certification"` to find fully sig
 documents waiting for certification. In `SignerDocuments.List`, if `IsReadable` is
 false, direct the signer to that document's own link. Use `PlanLimitNear` and
 `PlanLimitReached` in `Users.UpdateNotificationPreferences` for plan usage emails.
+
+Use `models.NotificationPreferenceSignerEmailFailed` for failed invitations in
+user email preferences and workspace policy. Track each signature with
+`signer_signed_document`. For email verification, a signer with a confirmed email
+can sign from their Assinafy account without an OTP or a `signer_email_verified` event.
+
+For one page of compact documents, use `SignerDocuments.Search` with the signer code
+or `SearchPageAsWorkspace` with workspace credentials. [Filters and pagination](docs/API.md#document-filters-and-pagination).
 
 ## Approvals and signer changes
 
@@ -279,6 +296,10 @@ Request only required scopes. `offline_access` enables refresh; documents, templ
 account, webhooks, OpenID, profile, and email have separate constants. Discovery uses
 `DiscoverProtectedResource` and `DiscoverAuthorizationServer`; they bind `resource`
 and `issuer` without redirects. External endpoints must use HTTPS.
+
+On a 403, `errors.InsufficientScope` can report a missing permission with an empty
+scope name. Check the operation's scopes before reconnecting. `oauth.Config.UserInfo`
+requires `openid` and can return `oauth.ErrCodeInsufficientScope` through `oauth.ErrorCode`.
 
 ## Webhooks and safe operation
 

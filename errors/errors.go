@@ -163,13 +163,12 @@ func (e *NetworkError) Unwrap() error {
 //
 //	WWW-Authenticate: Bearer error="insufficient_scope", scope="documents:write", …
 //
-// Treat it as a prompt to send the user through the authorization flow again
-// with that scope added, not as a request to retry. A 403 without this header
-// has another cause: a different workspace, the user's own role, or an area
-// OAuth tokens can never reach, such as billing or credential management.
+// An InsufficientScope response without a challenge returns ("", true).
+// Check the operation's required permissions before asking the user to reconnect.
+// Some permissions, including account:write, are unavailable to marketplace apps.
 func InsufficientScope(err error) (string, bool) {
 	var apiErr *APIError
-	if !stderrors.As(err, &apiErr) || apiErr == nil || apiErr.Headers == nil {
+	if !stderrors.As(err, &apiErr) || apiErr == nil {
 		return "", false
 	}
 	for _, challenge := range apiErr.Headers.Values("WWW-Authenticate") {
@@ -179,7 +178,7 @@ func InsufficientScope(err error) (string, bool) {
 		}
 		return params["scope"], true
 	}
-	return "", false
+	return "", apiErr.StatusCode == http.StatusForbidden && apiErr.Code == "InsufficientScope"
 }
 
 // authParams pulls the key="value" pairs out of one WWW-Authenticate challenge.

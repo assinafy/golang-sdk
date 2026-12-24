@@ -172,6 +172,11 @@ func TestInsufficientScope(t *testing.T) {
 			ok:    true,
 		},
 		{
+			name: "scheduled sends without a challenge",
+			err:  &APIError{StatusCode: http.StatusForbidden, Code: "InsufficientScope"},
+			ok:   true,
+		},
+		{
 			// A 403 for another reason: a different workspace, the user's role,
 			// or an area OAuth tokens can never reach.
 			name: "other forbidden",

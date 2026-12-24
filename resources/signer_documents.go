@@ -14,8 +14,7 @@ import (
 // Methods that take a signerAccessCode authenticate with that code alone: the
 // client's API key or bearer token is never sent with them, and an empty code
 // is rejected with errors.ErrInvalidInput before any request is made. Workspace
-// access to a signer's documents goes through the explicit ListAsWorkspace and
-// SearchAsWorkspace methods.
+// access uses ListAsWorkspace, SearchPageAsWorkspace or SearchAsWorkspace.
 type SignerDocumentResource struct {
 	http *internal.HTTPClient
 }
@@ -45,54 +44,40 @@ func (r *SignerDocumentResource) GetCurrentWithParams(ctx context.Context, signe
 }
 
 // List authenticates with signerAccessCode and returns the Documents the signer
-// can access, with X-Pagination metadata. Page and per-page are documented;
-// envelope_id filters the envelope; populated search, sort, status and method
-// fields are sent as well. If IsReadable is false, the signer must open that
+// can access, with X-Pagination metadata. Filters include search, status,
+// method, envelope and sort. If IsReadable is false, the signer must open that
 // document from its own link and complete its verification steps.
 //
 // GET /signers/{signer_id}/documents.
 func (r *SignerDocumentResource) List(ctx context.Context, signerID, signerAccessCode string, params *models.ListParams) (*models.PaginatedResult[models.Document], error) {
-	return r.list(ctx, r.listRequest(signerID).WithSignerAccessCode(signerAccessCode), params)
+	return documentPage(ctx, r.listRequest(signerID).WithSignerAccessCode(signerAccessCode), params, false)
 }
 
 // ListAsWorkspace returns the Documents of one of the workspace's signers using
 // the client's API key or bearer token, with X-Pagination metadata. It sends
-// the same query parameters as List.
+// the same filters as List and accepts Tags to require all listed tag IDs.
 //
 // GET /signers/{signer_id}/documents.
 func (r *SignerDocumentResource) ListAsWorkspace(ctx context.Context, signerID string, params *models.ListParams) (*models.PaginatedResult[models.Document], error) {
-	return r.list(ctx, r.listRequest(signerID), params)
+	return documentPage(ctx, r.listRequest(signerID), params, true)
 }
 
 func (r *SignerDocumentResource) listRequest(signerID string) *internal.Request {
 	return r.http.NewRequest(http.MethodGet, "/signers/"+url.PathEscape(signerID)+"/documents")
 }
 
-func (r *SignerDocumentResource) list(ctx context.Context, req *internal.Request, params *models.ListParams) (*models.PaginatedResult[models.Document], error) {
-	applyListParams(req, params)
-	if params != nil {
-		req.WithQuery("status", params.Status)
-		req.WithQuery("method", params.Method)
-		req.WithQuery("envelope_id", params.EnvelopeID)
-	}
-	return fetchPage[models.Document](ctx, req)
+// Search uses the signer code to return one page of compact documents with
+// pagination metadata. Filters include search, status, method, envelope and sort.
+// GET /signers/{signer_id}/documents/search.
+func (r *SignerDocumentResource) Search(ctx context.Context, signerID, signerAccessCode string, params *models.ListParams) (*models.PaginatedResult[models.Document], error) {
+	return documentPage(ctx, r.searchRequest(signerID).WithSignerAccessCode(signerAccessCode), params, false)
 }
 
-// Search returns the documents accessible to a signer that match
-// params.Search, authenticated by signerAccessCode and returned with
-// X-Pagination metadata. Other generic pagination parameters are also sent.
-//
+// SearchPageAsWorkspace uses workspace credentials to return one page of compact
+// documents with pagination metadata. A document must match every ID in Tags.
 // GET /signers/{signer_id}/documents/search.
-//
-// Deprecated: use SearchAll for the documented query and non-paginated result.
-func (r *SignerDocumentResource) Search(ctx context.Context, signerID, signerAccessCode string, params *models.ListParams) (*models.PaginatedResult[models.Document], error) {
-	req := r.searchRequest(signerID).WithSignerAccessCode(signerAccessCode)
-	applyListParams(req, params)
-	if params != nil {
-		req.WithQuery("envelope_id", params.EnvelopeID)
-	}
-
-	return fetchPage[models.Document](ctx, req)
+func (r *SignerDocumentResource) SearchPageAsWorkspace(ctx context.Context, signerID string, params *models.ListParams) (*models.PaginatedResult[models.Document], error) {
+	return documentPage(ctx, r.searchRequest(signerID), params, true)
 }
 
 // SearchAll authenticates with signerAccessCode and returns every Document the
@@ -104,11 +89,11 @@ func (r *SignerDocumentResource) SearchAll(ctx context.Context, signerID, signer
 }
 
 // SearchAllWithParams returns matching documents using only signerAccessCode.
-// Params.Search selects the search text and EnvelopeID limits the envelope;
-// other ListParams fields are ignored because the response is not paginated.
+// It follows all pages unless Page is positive. PerPage sets the page size.
+// Use Search for pagination metadata. Tag filters require workspace credentials.
 // GET /signers/{signer_id}/documents/search.
 func (r *SignerDocumentResource) SearchAllWithParams(ctx context.Context, signerID, signerAccessCode string, params *models.ListParams) ([]models.Document, error) {
-	return r.search(ctx, r.searchRequest(signerID).WithSignerAccessCode(signerAccessCode), params)
+	return searchDocuments(ctx, r.searchRequest(signerID).WithSignerAccessCode(signerAccessCode), params, false)
 }
 
 // SearchAsWorkspace returns every Document of one of the workspace's signers
@@ -119,24 +104,39 @@ func (r *SignerDocumentResource) SearchAsWorkspace(ctx context.Context, signerID
 	return r.SearchAsWorkspaceWithParams(ctx, signerID, &models.ListParams{Search: search})
 }
 
-// SearchAsWorkspaceWithParams returns matching documents with the client's API
-// key or bearer token. Params.Search selects the search text and EnvelopeID limits
-// the envelope; other ListParams fields are ignored. The signer must belong to
-// the authenticated workspace.
+// SearchAsWorkspaceWithParams uses workspace credentials to return matching
+// documents across all pages unless Page is positive. PerPage sets the page size.
+// Use SearchPageAsWorkspace for pagination metadata.
 // GET /signers/{signer_id}/documents/search.
 func (r *SignerDocumentResource) SearchAsWorkspaceWithParams(ctx context.Context, signerID string, params *models.ListParams) ([]models.Document, error) {
-	return r.search(ctx, r.searchRequest(signerID), params)
+	return searchDocuments(ctx, r.searchRequest(signerID), params, true)
 }
 
 func (r *SignerDocumentResource) searchRequest(signerID string) *internal.Request {
 	return r.http.NewRequest(http.MethodGet, "/signers/"+url.PathEscape(signerID)+"/documents/search")
 }
 
-func (r *SignerDocumentResource) search(ctx context.Context, req *internal.Request, params *models.ListParams) ([]models.Document, error) {
-	if params != nil {
-		req.WithQuery("search", params.Search).WithQuery("envelope_id", params.EnvelopeID)
+func searchDocuments(ctx context.Context, req *internal.Request, params *models.ListParams, workspace bool) ([]models.Document, error) {
+	first, err := documentPage(ctx, req, params, workspace)
+	if err != nil {
+		return nil, err
 	}
-	return fetchList[models.Document](ctx, req)
+	if params != nil && params.Page > 0 {
+		return first.Data, nil
+	}
+	docs := first.Data
+	for page := 2; page <= first.Pagination.PageCount; page++ {
+		applyPagination(req, page, 0)
+		next, err := fetchList[models.Document](ctx, req)
+		if err != nil {
+			return nil, err
+		}
+		if len(next) == 0 {
+			break
+		}
+		docs = append(docs, next...)
+	}
+	return docs, nil
 }
 
 // SignMultiple authenticates with signerAccessCode and signs the eligible
@@ -150,6 +150,7 @@ func (r *SignerDocumentResource) SignMultiple(ctx context.Context, signerAccessC
 
 // SignMultipleWithOptions signs virtual documents with the signer code and
 // discards the empty response array. ScrolledToEnd applies to every document.
+// A required signature image must be present or the API returns SignatureMissing.
 // PUT /signers/documents/sign-multiple.
 func (r *SignerDocumentResource) SignMultipleWithOptions(ctx context.Context, signerAccessCode string, documentIDs []string, opts models.SignOptions) error {
 	body := map[string][]string{"document_ids": nonNil(documentIDs)}

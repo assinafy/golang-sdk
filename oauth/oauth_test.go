@@ -782,6 +782,17 @@ func TestUserInfoDoesNotFollowRedirects(t *testing.T) {
 	}
 }
 
+func TestUserInfoRequiresOpenID(t *testing.T) {
+	srv := newTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = io.WriteString(w, `{"status":403,"code":"InsufficientScope","message":"Missing openid"}`)
+	})
+	_, err := newTestConfig(srv).UserInfo(t.Context(), "at")
+	if ErrorCode(err) != ErrCodeInsufficientScope {
+		t.Fatalf("UserInfo error = %v", err)
+	}
+}
+
 func TestUserInfoSurfacesTheAPIEnvelopeError(t *testing.T) {
 	// An expired token is refused before the OAuth handler runs, so the body is
 	// the API's own envelope rather than a flat OAuth error.

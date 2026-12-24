@@ -118,6 +118,12 @@ type AssignmentApprover struct {
 
 // CreateAssignmentRequest is the body for POST /documents/{id}/assignments.
 type CreateAssignmentRequest struct {
+	// IdempotencyKey is a document-scoped header on immediate creation only.
+	// OAuth needs documents:read to recover a previous result with the same key.
+	IdempotencyKey string `json:"-"`
+	// RequireSignatureImage requires a saved signature image for virtual signing.
+	// Collect always requires an image. DigitalCertificate signers are exempt.
+	RequireSignatureImage bool `json:"require_signature_image,omitempty"`
 	// Approvers must all approve before the first signing step. A rejection stops the document.
 	Approvers []AssignmentApprover `json:"approvers,omitempty"`
 	// AllowHandoff lets a verified Email or Whatsapp signer transfer once on a paid plan.

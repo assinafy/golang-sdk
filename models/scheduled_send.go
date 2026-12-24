@@ -37,7 +37,7 @@ type ScheduledSend struct {
 type ScheduleAssignmentRequest struct {
 	// CreateAssignmentRequest supplies the signing and spending settings.
 	// An omitted Method defaults to virtual; ExpiresAt, if set, must be at
-	// least two hours after SendAt.
+	// least two hours after SendAt. IdempotencyKey is ignored when scheduling.
 	CreateAssignmentRequest
 	// SendAt is an ISO-8601 string or integer Unix seconds, 1 hour to 90 days ahead.
 	SendAt any `json:"send_at"`

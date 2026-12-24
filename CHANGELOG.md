@@ -5,6 +5,27 @@ All notable changes to the Assinafy Go SDK are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.13.0] - 2026-12-24
+
+### Added
+
+- `Assignments.Create` accepts a document-scoped `IdempotencyKey` to recover a
+  signing request after a lost response without a second charge or invitation.
+- `RequireSignatureImage` applies to virtual signing on assignments, envelopes,
+  scheduled sends and documents created from templates. Use
+  `Documents.EstimateCostFromTemplateWithOptions` to include it in a template estimate.
+- `SignerDocuments.SearchPageAsWorkspace` returns one page with pagination metadata.
+- `NotificationPreferenceSignerEmailFailed` controls invitation delivery alerts
+  in user email preferences and workspace notification policy.
+
+### Fixed
+
+- Signer document searches honor status, method and sort. Workspace lists and
+  searches accept tag filters. Slice methods follow all pages unless a page is specified.
+- `errors.InsufficientScope` recognizes a 403 `InsufficientScope` response without
+  a scope challenge. `oauth.Config.UserInfo` reports `oauth.ErrCodeInsufficientScope`
+  when the access token lacks the required scope.
+
 ## [2.12.0] - 2026-12-22
 
 ### Added

@@ -135,6 +135,7 @@ func TestIntegrationUserGetNotificationPreferences(t *testing.T) {
 		models.NotificationPreferenceDocumentExpirationReset,
 		models.NotificationPreferenceDocumentProcessingFailed,
 		models.NotificationPreferenceTemplateProcessingFailed,
+		models.NotificationPreferenceSignerEmailFailed,
 		models.NotificationPreferenceSignerWhatsAppFailed,
 		models.NotificationPreferenceContractRenewalNotice,
 		models.NotificationPreferenceContractExpiring,

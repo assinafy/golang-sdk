@@ -59,7 +59,7 @@ func TestAccountNotificationPolicy(t *testing.T) {
 				if method == http.MethodPut {
 					checkJSONContract(t, w, r, map[string]any{"events": map[string]bool{"SignerViewed": false}, "owners_receive_all": false})
 				}
-				writeJSONResponse(w, `{"status":200,"data":{"editable":true,"owners_receive_all":false,"events":{"SignerViewed":false,"DocumentCompleted":true,"FutureCode":true}}}`)
+				writeJSONResponse(w, `{"status":200,"data":{"editable":true,"owners_receive_all":false,"events":{"SignerViewed":false,"SignerEmailFailed":true,"DocumentCompleted":true,"FutureCode":true}}}`)
 			})
 			r := NewAccountResource(h, "acc/1")
 			var got *models.NotificationPolicy
@@ -73,7 +73,7 @@ func TestAccountNotificationPolicy(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !got.Editable || got.OwnersReceiveAll || got.Events[models.NotificationPreferenceSignerViewed] || !got.Events[models.NotificationPreferenceDocumentCompleted] || !got.Events["FutureCode"] {
+			if !got.Editable || got.OwnersReceiveAll || got.Events[models.NotificationPreferenceSignerViewed] || !got.Events[models.NotificationPreferenceDocumentCompleted] || !got.Events[models.NotificationPreferenceSignerEmailFailed] || !got.Events["FutureCode"] {
 				t.Fatalf("policy = %+v", got)
 			}
 		})

@@ -75,14 +75,14 @@ func TestUserGetNotificationPreferences(t *testing.T) {
 		if r.Method != http.MethodGet || r.URL.Path != "/users/self/notification-preferences" {
 			t.Errorf("method/path = %s %q", r.Method, r.URL.Path)
 		}
-		writeJSONResponse(w, `{"status":200,"data":{"DocumentCompleted":true,"SignerDeclined":false,"PlanLimitNear":true,"PlanLimitReached":true}}`)
+		writeJSONResponse(w, `{"status":200,"data":{"DocumentCompleted":true,"SignerDeclined":false,"SignerEmailFailed":true,"PlanLimitNear":true,"PlanLimitReached":true}}`)
 	})
 
 	prefs, err := NewUserResource(httpClient).GetNotificationPreferences(context.Background())
 	if err != nil {
 		t.Fatalf("GetNotificationPreferences: %v", err)
 	}
-	if !prefs[models.NotificationPreferenceDocumentCompleted] || prefs[models.NotificationPreferenceSignerDeclined] || !prefs[models.NotificationPreferencePlanLimitNear] || !prefs[models.NotificationPreferencePlanLimitReached] {
+	if !prefs[models.NotificationPreferenceDocumentCompleted] || prefs[models.NotificationPreferenceSignerDeclined] || !prefs[models.NotificationPreferenceSignerEmailFailed] || !prefs[models.NotificationPreferencePlanLimitNear] || !prefs[models.NotificationPreferencePlanLimitReached] {
 		t.Errorf("preferences = %v", prefs)
 	}
 }
@@ -98,18 +98,18 @@ func TestUserUpdateNotificationPreferences(t *testing.T) {
 			http.Error(w, "invalid request body", http.StatusBadRequest)
 			return
 		}
-		if len(body) != 1 || body[models.NotificationPreferenceDocumentExpired] {
+		if enabled, ok := body["SignerEmailFailed"]; !ok || enabled || len(body) != 1 {
 			t.Errorf("body = %v", body)
 		}
-		writeJSONResponse(w, `{"status":200,"data":{"DocumentCompleted":true,"DocumentExpired":false}}`)
+		writeJSONResponse(w, `{"status":200,"data":{"DocumentCompleted":true,"SignerEmailFailed":false}}`)
 	})
 
-	changes := models.NotificationPreferences{models.NotificationPreferenceDocumentExpired: false}
+	changes := models.NotificationPreferences{models.NotificationPreferenceSignerEmailFailed: false}
 	prefs, err := NewUserResource(httpClient).UpdateNotificationPreferences(context.Background(), changes)
 	if err != nil {
 		t.Fatalf("UpdateNotificationPreferences: %v", err)
 	}
-	if !prefs[models.NotificationPreferenceDocumentCompleted] || prefs[models.NotificationPreferenceDocumentExpired] {
+	if enabled, ok := prefs[models.NotificationPreferenceSignerEmailFailed]; !ok || enabled || !prefs[models.NotificationPreferenceDocumentCompleted] {
 		t.Errorf("preferences = %v", prefs)
 	}
 }

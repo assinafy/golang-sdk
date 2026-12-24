@@ -190,7 +190,7 @@ func Example_oAuthInsufficientScope() {
 		}},
 	}
 
-	if scope, ok := sdkerrors.InsufficientScope(err); ok {
+	if scope, ok := sdkerrors.InsufficientScope(err); ok && scope != "" {
 		// Send the user through the authorization flow again with this scope
 		// added; retrying the call would fail the same way.
 		fmt.Println("reconnect requesting:", scope)

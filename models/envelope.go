@@ -3,6 +3,9 @@ package models
 // CreateEnvelopeRequest sends processed documents to shared signers. The API
 // accepts at most 20 documents and 20 signers; every signer must be on a document.
 type CreateEnvelopeRequest struct {
+	// RequireSignatureImage applies to every document, including later additions.
+	// DigitalCertificate signers are exempt.
+	RequireSignatureImage bool `json:"require_signature_image,omitempty"`
 	// AllowHandoff lets an eligible signer transfer all pending documents once on a paid plan.
 	AllowHandoff bool `json:"allow_handoff,omitempty"`
 	// Name is the invitation title, 1–255 characters, without '<'.

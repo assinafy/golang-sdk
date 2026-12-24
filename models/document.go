@@ -177,6 +177,8 @@ type RenameDocumentRequest struct {
 // CreateDocumentFromTemplateOptions is the body for
 // POST /accounts/{id}/templates/{tid}/documents.
 type CreateDocumentFromTemplateOptions struct {
+	// RequireSignatureImage requires an image for virtual signing, except with DigitalCertificate.
+	RequireSignatureImage bool `json:"require_signature_image,omitempty"`
 	// TeamID selects a team. For a team template, omit it or specify that same team.
 	TeamID string `json:"team_id,omitempty"`
 	// IdempotencyKey is sent as a header. Reuse it after an uncertain outcome to
