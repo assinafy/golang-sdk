@@ -23,7 +23,8 @@ func NewTemplateResource(httpClient *internal.HTTPClient, accountID string) *Tem
 }
 
 // List returns Template payloads and X-Pagination metadata using search, page,
-// per-page, and any populated shared status, sort, and tag filters. It requires
+// per-page, and any populated shared status, sort, and tag filters. Set Expand to
+// default_document_tags to include each template's default tags. It requires
 // client authentication; an empty accountID uses the configured default.
 // GET /accounts/{account_id}/templates.
 func (r *TemplateResource) List(ctx context.Context, accountID string, params *models.ListParams) (*models.PaginatedResult[models.Template], error) {
@@ -32,7 +33,7 @@ func (r *TemplateResource) List(ctx context.Context, accountID string, params *m
 	req := r.http.NewRequest(http.MethodGet, "/accounts/"+url.PathEscape(accountID)+"/templates")
 	applyListParams(req, params)
 	if params != nil {
-		req.WithQuery("status", params.Status)
+		req.WithQuery("status", params.Status).WithQuery("expand", params.Expand)
 		if len(params.Tags) > 0 {
 			req.WithQuery("tags", strings.Join(params.Tags, ","))
 		}

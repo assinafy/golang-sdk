@@ -169,6 +169,9 @@ type WebhookDispatchListParams struct {
 	From int64
 	// To optionally filters for entries before this Unix timestamp.
 	To int64
+	// Sort orders by created_at or delivered, with a minus prefix for descending.
+	// The API defaults to -created_at.
+	Sort string
 }
 
 // SetDefaults normalises Page/PerPage and clamps PerPage to the API maximum.

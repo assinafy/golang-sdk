@@ -79,7 +79,7 @@ func (r *WebhookResource) ListDispatches(ctx context.Context, accountID string, 
 
 	req := r.http.NewRequest(http.MethodGet, "/accounts/"+url.PathEscape(accountID)+"/webhooks")
 	applyPagination(req, p.Page, p.PerPage)
-	req.WithQuery("event", p.Event).WithQuery("endpoint_id", p.EndpointID)
+	req.WithQuery("event", p.Event).WithQuery("endpoint_id", p.EndpointID).WithQuery("sort", p.Sort)
 	if p.Delivered != nil {
 		req.WithQuery("delivered", strconv.FormatBool(*p.Delivered))
 	}

@@ -89,6 +89,9 @@ func (r *ContractResource) RelatedWithParams(ctx context.Context, accountID, doc
 // renewal. UpdatedAt optionally rejects concurrent changes with 409.
 // POST /accounts/{account_id}/documents/{document_id}/contract/renew.
 func (r *ContractResource) Renew(ctx context.Context, accountID, documentID string, body *models.RenewContractRequest) (*models.DocumentContract, error) {
+	if body == nil {
+		body = &models.RenewContractRequest{}
+	}
 	return fetch[models.DocumentContract](ctx, r.http.NewRequest(http.MethodPost, r.contractPath(accountID, documentID)+"/renew").WithBody(body))
 }
 

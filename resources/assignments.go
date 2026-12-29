@@ -62,8 +62,8 @@ func (r *AssignmentResource) Create(ctx context.Context, documentID string, body
 	}
 	path := "/documents/" + url.PathEscape(documentID) + "/assignments"
 	req := r.http.NewRequest(http.MethodPost, path).WithBody(body)
-	if body != nil && body.IdempotencyKey != "" {
-		req.WithHeader("Idempotency-Key", body.IdempotencyKey).WithoutReplay()
+	if body != nil {
+		withIdempotencyKey(req, body.IdempotencyKey)
 	}
 	return fetch[models.Assignment](ctx, req)
 }

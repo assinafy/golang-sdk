@@ -39,17 +39,29 @@ func NewDocumentResource(httpClient *internal.HTTPClient, accountID string) *Doc
 // Processing continues asynchronously after the response.
 // POST /accounts/{account_id}/documents.
 func (r *DocumentResource) Upload(ctx context.Context, accountID string, fileContent []byte, fileName string, metadata map[string]string) (*models.Document, error) {
+	return r.UploadWithOptions(ctx, accountID, fileContent, fileName, &models.UploadDocumentOptions{Metadata: metadata})
+}
+
+// UploadWithOptions uploads like Upload and accepts an IdempotencyKey. Reuse the
+// key after a lost response to get the document the first request created. 404
+// means that document was deleted; 409 IdempotencyKeyInUse means the first
+// request is still running.
+// POST /accounts/{account_id}/documents.
+func (r *DocumentResource) UploadWithOptions(ctx context.Context, accountID string, fileContent []byte, fileName string, opts *models.UploadDocumentOptions) (*models.Document, error) {
+	if opts == nil {
+		opts = &models.UploadDocumentOptions{}
+	}
 	if err := validateDocumentUpload(fileContent, fileName); err != nil {
 		return nil, err
 	}
 	accountID = resolveAccountID(accountID, r.accountID)
 
 	form := map[string]string{"name": fileName}
-	maps.Copy(form, metadata)
+	maps.Copy(form, opts.Metadata)
 
 	var doc models.Document
 	path := "/accounts/" + url.PathEscape(accountID) + "/documents"
-	if _, err := r.http.UploadMultipart(ctx, path, fileName, fileContent, form, &doc); err != nil {
+	if _, err := r.http.UploadMultipart(ctx, path, fileName, fileContent, form, opts.IdempotencyKey, &doc); err != nil {
 		return nil, err
 	}
 	return &doc, nil
@@ -313,8 +325,10 @@ func (r *DocumentResource) EstimateCostFromTemplate(ctx context.Context, account
 }
 
 // EstimateCostFromTemplateWithOptions uses workspace credentials to estimate
-// the signer roles and channels. Only RequireSignatureImage is sent from opts.
-// The image requirement does not affect the price.
+// the signer roles, channels, steps and embedding; contact details are not sent.
+// Of opts, only RequireSignatureImage, HideSigners and HideSignerCount are sent.
+// They do not affect the price, but the API refuses combinations that creation
+// would refuse.
 // POST /accounts/{account_id}/templates/{template_id}/documents/estimate-cost.
 func (r *DocumentResource) EstimateCostFromTemplateWithOptions(ctx context.Context, accountID, templateID string, signers []models.TemplateSigner, opts *models.CreateDocumentFromTemplateOptions) (*models.CostEstimate, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
@@ -322,25 +336,21 @@ func (r *DocumentResource) EstimateCostFromTemplateWithOptions(ctx context.Conte
 		return nil, err
 	}
 
-	type estimateSigner struct {
-		SignAs              models.SignerCapacity `json:"sign_as,omitempty"`
-		RoleID              string                `json:"role_id"`
-		VerificationMethod  string                `json:"verification_method,omitempty"`
-		NotificationMethods []string              `json:"notification_methods,omitempty"`
-	}
-	estimateSigners := make([]estimateSigner, len(signers))
+	body := models.CreateDocumentFromTemplateOptions{Signers: make([]models.TemplateSigner, len(signers))}
 	for i, signer := range signers {
-		estimateSigners[i] = estimateSigner{
+		body.Signers[i] = models.TemplateSigner{
 			SignAs:              signer.SignAs,
+			Embedded:            signer.Embedded,
 			RoleID:              signer.RoleID,
 			VerificationMethod:  signer.VerificationMethod,
 			NotificationMethods: signer.NotificationMethods,
+			Step:                signer.Step,
 		}
 	}
-
-	body := map[string]any{"signers": estimateSigners}
-	if opts != nil && opts.RequireSignatureImage {
-		body["require_signature_image"] = true
+	if opts != nil {
+		body.RequireSignatureImage = opts.RequireSignatureImage
+		body.HideSigners = opts.HideSigners
+		body.HideSignerCount = opts.HideSignerCount
 	}
 	path := templatePath(accountID, templateID) + "/documents/estimate-cost"
 	return fetch[models.CostEstimate](ctx, r.http.NewRequest(http.MethodPost, path).WithBody(body))
@@ -390,10 +400,19 @@ func (r *DocumentResource) requireVirtualTemplateCertificate(ctx context.Context
 // document. An empty accountID uses the configured default.
 // GET /accounts/{account_id}/documents/{document_id}/tags.
 func (r *DocumentResource) ListTags(ctx context.Context, accountID, documentID string) ([]models.Tag, error) {
+	return r.ListTagsWithExpand(ctx, accountID, documentID, "")
+}
+
+// ListTagsWithExpand returns a document's tags with the comma-separated usage
+// fields in_use, documents_count, templates_count and default_for_templates_count.
+// The first two require visibility across every team. It requires client
+// authentication; an empty accountID uses the configured default.
+// GET /accounts/{account_id}/documents/{document_id}/tags.
+func (r *DocumentResource) ListTagsWithExpand(ctx context.Context, accountID, documentID, expand string) ([]models.Tag, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
 
 	path := "/accounts/" + url.PathEscape(accountID) + "/documents/" + url.PathEscape(documentID) + "/tags"
-	return fetchList[models.Tag](ctx, r.http.NewRequest(http.MethodGet, path))
+	return fetchList[models.Tag](ctx, r.http.NewRequest(http.MethodGet, path).WithQuery("expand", expand))
 }
 
 // ReplaceTags replaces a document's tag set with the provided tag IDs and

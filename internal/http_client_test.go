@@ -175,7 +175,7 @@ func TestHTTPClientRejectsInvalidMultipartInputs(t *testing.T) {
 		{name: "content", path: "/accounts/a/documents", fileName: "a.pdf"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := client.UploadMultipart(context.Background(), tc.path, tc.fileName, tc.content, nil, nil); !errors.Is(err, sdkerrors.ErrInvalidInput) {
+			if _, err := client.UploadMultipart(context.Background(), tc.path, tc.fileName, tc.content, nil, "", nil); !errors.Is(err, sdkerrors.ErrInvalidInput) {
 				t.Fatalf("error = %v", err)
 			}
 		})
@@ -783,7 +783,7 @@ func TestHTTPClientUploadMultipart(t *testing.T) {
 	var result struct {
 		ID string `json:"id"`
 	}
-	_, err := client.UploadMultipart(context.Background(), "/accounts/a/documents", "contract.pdf", []byte("PDF"), map[string]string{"name": "contract.pdf"}, &result)
+	_, err := client.UploadMultipart(context.Background(), "/accounts/a/documents", "contract.pdf", []byte("PDF"), map[string]string{"name": "contract.pdf"}, "", &result)
 	if err != nil || result.ID != "doc1" {
 		t.Fatalf("UploadMultipart result = %+v, error = %v", result, err)
 	}
@@ -874,7 +874,7 @@ func TestTokenSourceAuthenticatesEveryRequestShape(t *testing.T) {
 	if _, err := client.NewRequest(http.MethodGet, "/a").Execute(ctx, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := client.UploadMultipart(ctx, "/b", "f.pdf", []byte("%PDF-1.4"), nil, nil); err != nil {
+	if _, err := client.UploadMultipart(ctx, "/b", "f.pdf", []byte("%PDF-1.4"), nil, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := client.Download(ctx, "/c", nil); err != nil {
@@ -927,7 +927,7 @@ func TestTokenSourceFailureStopsTheRequest(t *testing.T) {
 	if _, err := client.NewRequest(http.MethodGet, "/a").Execute(ctx, nil); !errors.Is(err, tokenErr) {
 		t.Errorf("JSON request err = %v", err)
 	}
-	if _, err := client.UploadMultipart(ctx, "/b", "f.pdf", []byte("%PDF-1.4"), nil, nil); !errors.Is(err, tokenErr) {
+	if _, err := client.UploadMultipart(ctx, "/b", "f.pdf", []byte("%PDF-1.4"), nil, "", nil); !errors.Is(err, tokenErr) {
 		t.Errorf("upload err = %v", err)
 	}
 	if _, err := client.Download(ctx, "/c", nil); !errors.Is(err, tokenErr) {

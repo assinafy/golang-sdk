@@ -25,12 +25,18 @@ func NewFieldResource(httpClient *internal.HTTPClient, accountID string) *FieldR
 // Create sends CreateFieldDefinitionRequest and returns the created
 // FieldDefinition. It requires client authentication; an empty accountID uses
 // the configured default.
+// Reuse CreateFieldDefinitionRequest.IdempotencyKey after a lost response to get what the
+// first request created.
 // POST /accounts/{account_id}/fields.
 func (r *FieldResource) Create(ctx context.Context, accountID string, body *models.CreateFieldDefinitionRequest) (*models.FieldDefinition, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
 
 	path := "/accounts/" + url.PathEscape(accountID) + "/fields"
-	return fetch[models.FieldDefinition](ctx, r.http.NewRequest(http.MethodPost, path).WithBody(body))
+	req := r.http.NewRequest(http.MethodPost, path).WithBody(body)
+	if body != nil {
+		withIdempotencyKey(req, body.IdempotencyKey)
+	}
+	return fetch[models.FieldDefinition](ctx, req)
 }
 
 // List returns FieldDefinition payloads filtered by optional

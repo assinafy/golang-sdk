@@ -58,7 +58,7 @@ type Template struct {
 	// inline entry carries ID, Name and nullable Color.
 	Tags []Tag `json:"tags"`
 	// DefaultDocumentTags are applied to every document created from this
-	// template. Only the single-template endpoint populates this field.
+	// template. Lists include them only with Expand set to default_document_tags.
 	DefaultDocumentTags []Tag `json:"default_document_tags,omitempty"`
 	// CreatedAt is the template creation date-time.
 	CreatedAt Timestamp `json:"created_at"`

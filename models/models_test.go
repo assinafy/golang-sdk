@@ -494,11 +494,11 @@ func TestResponseModelDecoding(t *testing.T) {
 
 func TestCreateAccountRequestMarshal(t *testing.T) {
 	sender := NotificationSenderAccount
-	got, err := json.Marshal(CreateAccountRequest{Name: "Acme", NotificationSenderType: &sender})
+	got, err := json.Marshal(CreateAccountRequest{Name: "Acme", PrimaryColor: NullableValue("0055ff"), SecondaryColor: &Nullable[string]{}, NotificationSenderType: &sender})
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
-	if string(got) != `{"name":"Acme","notification_sender_type":"Account"}` {
+	if string(got) != `{"name":"Acme","primary_color":"0055ff","secondary_color":null,"notification_sender_type":"Account"}` {
 		t.Errorf("body = %s", got)
 	}
 }

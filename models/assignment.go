@@ -60,6 +60,11 @@ type Assignment struct {
 	Summary *AssignmentSummary `json:"summary,omitempty"`
 	// SigningURLs lists invitations for participants in active steps.
 	SigningURLs []SigningURL `json:"signing_urls,omitempty"`
+	// HideSigners is true when the signers are hidden from each other.
+	HideSigners bool `json:"hide_signers,omitempty"`
+	// HideSignerCount is true when signers are not told how many they are. A
+	// signer's code then reads a Summary that counts only that signer.
+	HideSignerCount bool `json:"hide_signer_count,omitempty"`
 	// CompletedAt is the nullable assignment-completion date-time.
 	CompletedAt *Timestamp `json:"completed_at,omitempty"`
 	// CreatedAt is the creation date-time when included.
@@ -78,6 +83,9 @@ type AssignmentItem struct {
 	Signer *Signer `json:"signer,omitempty"`
 	// Field is the field definition for this item, or nil if omitted.
 	Field *FieldDefinition `json:"field,omitempty"`
+	// FieldName is the name this document gave the field, also in Field.Name.
+	// Nil means the field has its definition's name.
+	FieldName *string `json:"field_name,omitempty"`
 	// DisplaySettings is the endpoint-provided placement object; it can be
 	// decoded into DisplaySettings when the standard shape is returned.
 	DisplaySettings any `json:"display_settings,omitempty"`
@@ -124,6 +132,10 @@ type CreateAssignmentRequest struct {
 	// RequireSignatureImage requires a saved signature image for virtual signing.
 	// Collect always requires an image. DigitalCertificate signers are exempt.
 	RequireSignatureImage bool `json:"require_signature_image,omitempty"`
+	// HideSigners hides the signers from each other on a paid plan. DigitalCertificate signers are refused.
+	HideSigners bool `json:"hide_signers,omitempty"`
+	// HideSignerCount also hides how many signers there are. It requires HideSigners.
+	HideSignerCount bool `json:"hide_signer_count,omitempty"`
 	// Approvers must all approve before the first signing step. A rejection stops the document.
 	Approvers []AssignmentApprover `json:"approvers,omitempty"`
 	// AllowHandoff lets a verified Email or Whatsapp signer transfer once on a paid plan.
@@ -159,6 +171,10 @@ type CreateAssignmentRequest struct {
 // POST /documents/{id}/assignments/estimate-cost. Include the same contact IDs
 // and capacities as creation when a signer acts in two capacities.
 type EstimateAssignmentCostRequest struct {
+	// HideSigners checks the plan and signer rules for hidden signers. It does not change the price.
+	HideSigners bool `json:"hide_signers,omitempty"`
+	// HideSignerCount requires HideSigners and does not change the price.
+	HideSignerCount bool `json:"hide_signer_count,omitempty"`
 	// Approvers lists reviewers whose invitations contribute to the estimate. Include signer IDs in Signers.
 	Approvers []AssignmentApprover `json:"approvers,omitempty"`
 	// AllowHandoff checks the plan's eligibility for signer transfers.
@@ -220,6 +236,13 @@ type AssignmentField struct {
 	SignAs SignerCapacity `json:"sign_as,omitempty"`
 	// FieldID identifies the field definition being placed.
 	FieldID string `json:"field_id"`
+	// FieldName renames the field on this document only, up to 255 characters
+	// without HTML. Empty keeps the definition's name. Signature, initial and
+	// signatureDate fields ignore it.
+	FieldName string `json:"field_name,omitempty"`
+	// FieldRequired overrides the definition's IsRequired on this document only.
+	// Nil keeps it. Signature, initial and signatureDate fields are always required.
+	FieldRequired *bool `json:"field_required,omitempty"`
 	// DisplaySettings is the required placement object for collect fields.
 	DisplaySettings any `json:"display_settings,omitempty"`
 }

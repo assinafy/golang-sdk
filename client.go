@@ -205,7 +205,7 @@ func NewClient(opts ClientOptions) (*Client, error) {
 // UploadAndRequestSignatures uploads fileContent, creates each requested signer,
 // and creates a virtual assignment, returning all three response groups. It
 // requires client API-key or bearer authentication; an empty accountID uses the
-// Client default. expiresAt is an optional ISO-8601 date/time.
+// Client default. expiresAt is an optional RFC 3339 date/time.
 //
 // The calls are sequential and are not transactional: a later failure does not
 // remove the document or signers already created. It returns ErrNoSigners or

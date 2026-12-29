@@ -209,8 +209,11 @@ func TestAccountsUpdateOmitsNilFields(t *testing.T) {
 		if body["name"] != "Acme" {
 			t.Errorf("name = %v", body["name"])
 		}
-		if _, ok := body["notification_sender_type"]; ok {
-			t.Errorf("notification_sender_type should be omitted, got %v", body["notification_sender_type"])
+		if color, ok := body["secondary_color"]; !ok || color != nil || body["primary_color"] != "0055ff" {
+			t.Errorf("colors = %v", body)
+		}
+		if len(body) != 3 {
+			t.Errorf("nil fields should be omitted, got %v", body)
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"status":200,"data":{"id":"a1","name":"Acme"}}`)
@@ -218,7 +221,9 @@ func TestAccountsUpdateOmitsNilFields(t *testing.T) {
 
 	name := "Acme"
 	r := NewAccountResource(httpClient, "")
-	acct, err := r.Update(context.Background(), "a1", &models.UpdateAccountRequest{Name: &name})
+	acct, err := r.Update(context.Background(), "a1", &models.UpdateAccountRequest{
+		Name: &name, PrimaryColor: models.NullableValue("0055ff"), SecondaryColor: &models.Nullable[string]{},
+	})
 	if err != nil {
 		t.Fatalf("Update: %v", err)
 	}

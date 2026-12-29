@@ -210,6 +210,9 @@ func signerArtifactPath(signerID, documentID, artifact string) string {
 // Retention erasure returns 410.
 // POST /sign/certified-copy.
 func (r *SignerDocumentResource) RequestCertifiedCopy(ctx context.Context, signerAccessCode string, body *models.CertifiedCopyRequest) (*models.CertifiedCopyResult, error) {
+	if body == nil {
+		body = &models.CertifiedCopyRequest{}
+	}
 	return fetch[models.CertifiedCopyResult](ctx, r.http.NewRequest(http.MethodPost, "/sign/certified-copy").WithSignerAccessCode(signerAccessCode).WithBody(body))
 }
 

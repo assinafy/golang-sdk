@@ -331,8 +331,9 @@ func (c *HTTPClient) newRequest(ctx context.Context, method, target string, body
 }
 
 // UploadMultipart sends a multipart/form-data POST with the file in a "file"
-// part followed by formFields.
-func (c *HTTPClient) UploadMultipart(ctx context.Context, path, fileName string, fileContent []byte, formFields map[string]string, result any) (*Response, error) {
+// part followed by formFields. A nonempty idempotencyKey is sent as the
+// Idempotency-Key header without automatic replay.
+func (c *HTTPClient) UploadMultipart(ctx context.Context, path, fileName string, fileContent []byte, formFields map[string]string, idempotencyKey string, result any) (*Response, error) {
 	if err := validatePath(path); err != nil {
 		return nil, err
 	}
@@ -367,6 +368,10 @@ func (c *HTTPClient) UploadMultipart(ctx context.Context, path, fileName string,
 		return nil, err
 	}
 	req.Header.Set("Content-Type", w.FormDataContentType())
+	if idempotencyKey != "" {
+		req.Header.Set("Idempotency-Key", idempotencyKey)
+		req.GetBody = nil
+	}
 
 	resp, err := c.httpc.Do(req)
 	if err != nil {

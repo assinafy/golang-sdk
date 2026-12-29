@@ -32,9 +32,15 @@ func (r *AccountResource) List(ctx context.Context) ([]models.Account, error) {
 
 // Create sends the required CreateAccountRequest and returns the created Account.
 // It requires an authenticated user and creates a new owned workspace.
+// Reuse CreateAccountRequest.IdempotencyKey after a lost response to get what the
+// first request created.
 // POST /accounts.
 func (r *AccountResource) Create(ctx context.Context, body *models.CreateAccountRequest) (*models.Account, error) {
-	return fetch[models.Account](ctx, r.http.NewRequest(http.MethodPost, "/accounts").WithBody(body))
+	req := r.http.NewRequest(http.MethodPost, "/accounts").WithBody(body)
+	if body != nil {
+		withIdempotencyKey(req, body.IdempotencyKey)
+	}
+	return fetch[models.Account](ctx, req)
 }
 
 // Get returns one Account payload. It requires client authentication; an empty
@@ -145,7 +151,7 @@ func (r *AccountResource) UploadLogoAndGet(ctx context.Context, accountID string
 	accountID = resolveAccountID(accountID, r.accountID)
 	path := "/accounts/" + url.PathEscape(accountID) + "/logo"
 	var logo models.AccountLogo
-	if _, err := r.http.UploadMultipart(ctx, path, fileName, fileContent, nil, &logo); err != nil {
+	if _, err := r.http.UploadMultipart(ctx, path, fileName, fileContent, nil, "", &logo); err != nil {
 		return nil, err
 	}
 	return &logo, nil

@@ -6,6 +6,11 @@ type CreateEnvelopeRequest struct {
 	// RequireSignatureImage applies to every document, including later additions.
 	// DigitalCertificate signers are exempt.
 	RequireSignatureImage bool `json:"require_signature_image,omitempty"`
+	// HideSigners hides the signers from each other on every document, including
+	// later additions, on a paid plan. DigitalCertificate signers are refused.
+	HideSigners bool `json:"hide_signers,omitempty"`
+	// HideSignerCount also hides how many signers there are. It requires HideSigners.
+	HideSignerCount bool `json:"hide_signer_count,omitempty"`
 	// AllowHandoff lets an eligible signer transfer all pending documents once on a paid plan.
 	AllowHandoff bool `json:"allow_handoff,omitempty"`
 	// Name is the invitation title, 1–255 characters, without '<'.

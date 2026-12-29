@@ -32,9 +32,15 @@ func (r *TeamResource) List(ctx context.Context, accountID string) ([]models.Tea
 }
 
 // Create returns the new team. Requires owner authentication (OAuth teams:write).
+// Reuse CreateTeamRequest.IdempotencyKey after a lost response to get what the
+// first request created.
 // POST /accounts/{account_id}/teams.
 func (r *TeamResource) Create(ctx context.Context, accountID string, body *models.CreateTeamRequest) (*models.Team, error) {
-	return fetch[models.Team](ctx, r.http.NewRequest(http.MethodPost, r.path(accountID)).WithBody(body))
+	req := r.http.NewRequest(http.MethodPost, r.path(accountID)).WithBody(body)
+	if body != nil {
+		withIdempotencyKey(req, body.IdempotencyKey)
+	}
+	return fetch[models.Team](ctx, req)
 }
 
 // Update returns the edited team. Requires owner authentication (OAuth teams:write).

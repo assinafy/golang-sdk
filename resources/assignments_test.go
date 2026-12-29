@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -453,4 +454,49 @@ func TestAssignmentVerificationAndDelivery(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestHiddenSignersAndDocumentFields(t *testing.T) {
+	entry := models.AssignmentEntry{PageID: "p", Fields: []models.AssignmentField{
+		{SignerID: "s", FieldID: "f", FieldName: "Company role", FieldRequired: new(false)},
+		{SignerID: "s", FieldID: "g"},
+	}}
+	body := map[string]any{
+		"method": "collect", "hide_signers": true, "hide_signer_count": true, "signers": []map[string]string{{"id": "s"}},
+		"entries": []map[string]any{{"page_id": "p", "fields": []map[string]any{
+			{"signer_id": "s", "field_id": "f", "field_name": "Company role", "field_required": false},
+			{"signer_id": "s", "field_id": "g"},
+		}}},
+	}
+	create := models.CreateAssignmentRequest{
+		Method: models.MethodCollect, HideSigners: true, HideSignerCount: true,
+		Signers: []models.SignerReference{{ID: "s"}}, Entries: []models.AssignmentEntry{entry},
+	}
+	scheduled := maps.Clone(body)
+	scheduled["send_at"] = 1800000000
+	runWireCases(t, []wireCase{
+		{name: "estimate", method: http.MethodPost, path: "/documents/d/assignments/estimate-cost", authenticated: true,
+			jsonBody: body, response: `{"status":200,"data":{}}`, want: &models.CostEstimate{},
+			call: func(h *internal.HTTPClient) (any, error) {
+				return NewAssignmentResource(h).EstimateCostWithRequest(t.Context(), "d", &models.EstimateAssignmentCostRequest{
+					Method: models.MethodCollect, HideSigners: true, HideSignerCount: true,
+					Signers: []models.EstimateAssignmentCostSigner{{ID: "s"}}, Entries: []any{entry},
+				})
+			}},
+		{name: "create", method: http.MethodPost, path: "/documents/d/assignments", authenticated: true, jsonBody: body,
+			response: `{"status":200,"data":{"id":"a","hide_signers":true,"hide_signer_count":true,"items":[{"id":"i","field_name":"Company role"},{"id":"j","field_name":null}]}}`,
+			want: &models.Assignment{ID: "a", HideSigners: true, HideSignerCount: true, Items: []models.AssignmentItem{
+				{ID: "i", FieldName: new("Company role")}, {ID: "j"},
+			}},
+			call: func(h *internal.HTTPClient) (any, error) {
+				return NewAssignmentResource(h).Create(t.Context(), "d", &create)
+			}},
+		{name: "schedule", method: http.MethodPost, path: "/documents/d/scheduled-sends", authenticated: true, jsonBody: scheduled,
+			response: `{"status":200,"data":{"id":"send"}}`, want: &models.ScheduledSend{ID: "send"},
+			call: func(h *internal.HTTPClient) (any, error) {
+				return NewScheduledSendResource(h, "").CreateAssignment(t.Context(), "d", &models.ScheduleAssignmentRequest{
+					CreateAssignmentRequest: create, SendAt: 1800000000,
+				})
+			}},
+	})
 }

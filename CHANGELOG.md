@@ -5,6 +5,32 @@ All notable changes to the Assinafy Go SDK are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.14.0] - 2026-12-29
+
+### Added
+
+- `HideSigners` and `HideSignerCount` hide signers from each other on assignments,
+  envelopes, scheduled sends and documents created from templates.
+- `AssignmentField.FieldName` and `FieldRequired` set a field's name and requirement
+  on one document. `AssignmentItem.FieldName` returns the name in use.
+- `UpdateSignerRequest.CancelPreviousLinks` retires links that open without a code
+  when a signer's email or WhatsApp number is replaced.
+- `CreateAccountRequest` and `UpdateAccountRequest` accept `PrimaryColor` and `SecondaryColor`.
+- `RequestOrigin.Location` describes where a document activity took place.
+
+- `IdempotencyKey` on account, field, signer, tag and team creation, and on
+  `Documents.UploadWithOptions`, recovers the created resource after a lost response.
+- `Tags.ListWithParams` returns every page of tags with sorting and pagination metadata.
+- `Documents.ListTagsWithExpand` returns tag usage, `Templates.List` accepts
+  `Expand` for default document tags, and `WebhookDispatchListParams.Sort` orders deliveries.
+
+### Fixed
+
+- `SignerDocuments.RequestCertifiedCopy` and `Contracts.Renew` send an empty JSON
+  object when the request body is nil.
+- Template cost estimates send each signer's `Step` and `Embedded`, so the API
+  applies the same signing-order and plan checks as creation.
+
 ## [2.13.0] - 2026-12-24
 
 ### Added

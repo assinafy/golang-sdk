@@ -57,7 +57,9 @@ type SignerNotification struct {
 	Event string `json:"event"`
 	// Status is sent, delivered, opened or failed.
 	Status string `json:"status"`
-	// ErrorCode is the nullable provider error code for a failed attempt.
+	// ErrorCode is the nullable reason for a failed attempt: MailboxFull,
+	// AddressNotFound, AddressSuppressed, ContentRejected, MarkedAsSpam,
+	// NotOnWhatsapp, RecipientRestricted, NotSent or Unknown.
 	ErrorCode *string `json:"error_code,omitempty"`
 	// ErrorMessage is the nullable provider explanation for a failed attempt.
 	ErrorMessage *string `json:"error_message,omitempty"`
@@ -78,6 +80,10 @@ type CreateSignerRequest struct {
 	// GovernmentID is an optional CPF or CNPJ, required later for
 	// DigitalCertificate verification; nil omits it.
 	GovernmentID *string `json:"government_id,omitempty"`
+	// IdempotencyKey is an optional case-sensitive header, unique per intended
+	// creation. Repeating it returns what the first request created. The API
+	// ignores it for an OAuth token without the matching read scope.
+	IdempotencyKey string `json:"-"`
 }
 
 // UpdateSignerRequest is the body for PUT /accounts/{id}/signers/{sid}.
@@ -90,6 +96,11 @@ type UpdateSignerRequest struct {
 	WhatsAppPhoneNumber *string `json:"whatsapp_phone_number,omitempty"`
 	// GovernmentID optionally replaces the government identifier; nil leaves it unchanged.
 	GovernmentID *string `json:"government_id,omitempty"`
+	// CancelPreviousLinks retires links that open a document without a code
+	// (DigitalCertificate and IdDocumentFaceMatchBasic) when Email or
+	// WhatsAppPhoneNumber is replaced. Nothing is sent: resend the invitation to
+	// deliver the new link. The API answers 400 when the contact is being cleared.
+	CancelPreviousLinks bool `json:"cancel_previous_links,omitempty"`
 }
 
 // ConfirmSignerDataRequest is the body for PUT /documents/{id}/signers/confirm-data.

@@ -194,6 +194,10 @@ custom page, call `GetSigningInfoWithParams` with `Expand: "require_scroll_to_en
 Only after the signer reaches the end, pass `models.SignOptions{ScrolledToEnd: true}`
 to `Assignments.SignWithOptions`. See [batch and certificate signing](docs/API.md#scroll-requirement).
 
+On paid plans, `HideSigners: true` hides the signers from each other and
+`HideSignerCount: true` also hides how many there are. [Rules](docs/API.md#hidden-signers).
+In `collect`, `FieldName` and `FieldRequired` change a field's name and requirement on that document only.
+
 For one signer acting in two capacities, repeat the same ID with distinct
 `SignAs` values in both the estimate and creation request. For `collect`, set the
 capacity on each of that signer's fields. See [pricing rules](docs/API.md#one-contact-in-two-capacities).

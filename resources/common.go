@@ -55,6 +55,15 @@ func requireVirtualDigitalCertificate(method models.AssignmentMethod, verificati
 	return nil
 }
 
+// withIdempotencyKey sends a nonempty key and leaves any retry to the caller,
+// because the API ignores the key of an OAuth token without the read scope.
+func withIdempotencyKey(req *internal.Request, key string) *internal.Request {
+	if key != "" {
+		req.WithHeader("Idempotency-Key", key).WithoutReplay()
+	}
+	return req
+}
+
 func applyPagination(req *internal.Request, page, perPage int) {
 	if page > 0 {
 		req.WithQuery("page", strconv.Itoa(page))

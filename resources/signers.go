@@ -29,17 +29,21 @@ func NewSignerResource(httpClient *internal.HTTPClient, accountID string) *Signe
 
 // Create sends CreateSignerRequest and returns the created Signer. It requires
 // client authentication; an empty accountID uses the configured default.
+// Reuse CreateSignerRequest.IdempotencyKey after a lost response to get what the
+// first request created.
 // POST /accounts/{account_id}/signers.
 func (r *SignerResource) Create(ctx context.Context, accountID string, body *models.CreateSignerRequest) (*models.Signer, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
 
 	path := "/accounts/" + url.PathEscape(accountID) + "/signers"
-	return fetch[models.Signer](ctx, r.http.NewRequest(http.MethodPost, path).WithBody(body))
+	req := r.http.NewRequest(http.MethodPost, path).WithBody(body)
+	if body != nil {
+		withIdempotencyKey(req, body.IdempotencyKey)
+	}
+	return fetch[models.Signer](ctx, req)
 }
 
-// List returns Signer payloads and X-Pagination metadata using ListParams. Sort
-// is a compatibility query; the other populated fields applicable to this route
-// follow the current contract. It requires client authentication; an empty
+// List returns Signer payloads and X-Pagination metadata using ListParams. It requires client authentication; an empty
 // accountID uses the configured default.
 // GET /accounts/{account_id}/signers.
 func (r *SignerResource) List(ctx context.Context, accountID string, params *models.ListParams) (*models.PaginatedResult[models.Signer], error) {

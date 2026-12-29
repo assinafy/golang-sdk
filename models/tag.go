@@ -38,6 +38,10 @@ type CreateTagRequest struct {
 	Color *string `json:"color,omitempty"`
 	// ClearColor, when true, sends color:null and takes precedence over Color.
 	ClearColor bool `json:"-"`
+	// IdempotencyKey is an optional case-sensitive header, unique per intended
+	// creation. Repeating it returns what the first request created. The API
+	// ignores it for an OAuth token without the matching read scope.
+	IdempotencyKey string `json:"-"`
 }
 
 // MarshalJSON preserves the API's omitted, null, and string color states.

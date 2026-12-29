@@ -24,6 +24,10 @@ type CreateTeamRequest struct {
 	Name string `json:"name"`
 	// Visibility accepts team or sender.
 	Visibility string `json:"visibility,omitempty"`
+	// IdempotencyKey is an optional case-sensitive header, unique per intended
+	// creation. Repeating it returns what the first request created. The API
+	// ignores it for an OAuth token without the matching read scope.
+	IdempotencyKey string `json:"-"`
 }
 
 // UpdateTeamRequest changes only the supplied team settings.

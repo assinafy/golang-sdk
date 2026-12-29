@@ -36,7 +36,8 @@ func (r *TagResource) WithExpand(expand string) *TagResource {
 	return &tags
 }
 
-// List returns workspace Tag payloads with the optional search term. It requires
+// List returns the first 20 workspace tags by name with the optional search term.
+// Use ListWithParams for the other pages. It requires
 // client authentication and uses the configured default for an empty accountID.
 // GET /accounts/{account_id}/tags.
 func (r *TagResource) List(ctx context.Context, accountID, search string) ([]models.Tag, error) {
@@ -46,16 +47,39 @@ func (r *TagResource) List(ctx context.Context, accountID, search string) ([]mod
 		WithQuery("search", search).WithQuery("expand", r.expand))
 }
 
+// ListWithParams returns a page of tags and X-Pagination metadata using Search,
+// Page, PerPage, Sort (name, created_at or updated_at, with an optional minus
+// prefix) and Expand, which defaults to the WithExpand value. It requires client
+// authentication; an empty accountID uses the configured default.
+// GET /accounts/{account_id}/tags.
+func (r *TagResource) ListWithParams(ctx context.Context, accountID string, params *models.ListParams) (*models.PaginatedResult[models.Tag], error) {
+	accountID = resolveAccountID(accountID, r.accountID)
+
+	req := r.http.NewRequest(http.MethodGet, "/accounts/"+url.PathEscape(accountID)+"/tags")
+	applyListParams(req, params)
+	expand := r.expand
+	if params != nil && params.Expand != "" {
+		expand = params.Expand
+	}
+	return fetchPage[models.Tag](ctx, req.WithQuery("expand", expand))
+}
+
 // Create creates a new tag in the workspace. The API returns 409 Conflict when
 // a tag with the same name (case-insensitive) already exists. It sends
 // CreateTagRequest, returns the created Tag, requires client authentication, and
 // uses the configured default for an empty accountID.
+// Reuse CreateTagRequest.IdempotencyKey after a lost response to get what the
+// first request created.
 // POST /accounts/{account_id}/tags.
 func (r *TagResource) Create(ctx context.Context, accountID string, body *models.CreateTagRequest) (*models.Tag, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
 
 	path := "/accounts/" + url.PathEscape(accountID) + "/tags"
-	return fetch[models.Tag](ctx, r.http.NewRequest(http.MethodPost, path).WithQuery("expand", r.expand).WithBody(body))
+	req := r.http.NewRequest(http.MethodPost, path).WithQuery("expand", r.expand).WithBody(body)
+	if body != nil {
+		withIdempotencyKey(req, body.IdempotencyKey)
+	}
+	return fetch[models.Tag](ctx, req)
 }
 
 // Update updates a tag's name and/or color. Nil request fields are left

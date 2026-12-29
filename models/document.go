@@ -166,6 +166,33 @@ type RequestOrigin struct {
 	IP string `json:"ip"`
 	// UserAgent is the source HTTP User-Agent value.
 	UserAgent string `json:"user-agent"`
+	// Location is where the address is in a document activity, or nil when unknown.
+	// Webhook payloads do not carry it.
+	Location *RequestLocation `json:"location,omitempty"`
+}
+
+// RequestLocation is the approximate place of an IP address. Unknown fields are empty.
+type RequestLocation struct {
+	// City is the city name.
+	City string `json:"city,omitempty"`
+	// Region is the state or region name.
+	Region string `json:"region,omitempty"`
+	// RegionCode is the state or region code, such as SC.
+	RegionCode string `json:"region_code,omitempty"`
+	// PostalCode is the postal code.
+	PostalCode string `json:"postal_code,omitempty"`
+	// Country is the two-letter country code.
+	Country string `json:"country,omitempty"`
+	// Continent is the two-letter continent code.
+	Continent string `json:"continent,omitempty"`
+	// Latitude is the decimal latitude.
+	Latitude string `json:"latitude,omitempty"`
+	// Longitude is the decimal longitude.
+	Longitude string `json:"longitude,omitempty"`
+	// Timezone is the IANA time zone, such as America/Sao_Paulo.
+	Timezone string `json:"timezone,omitempty"`
+	// MetroCode is the metropolitan area code.
+	MetroCode string `json:"metro_code,omitempty"`
 }
 
 // RenameDocumentRequest is the body for PATCH /documents/{document_id}.
@@ -174,11 +201,26 @@ type RenameDocumentRequest struct {
 	Name string `json:"name"`
 }
 
+// UploadDocumentOptions holds the optional settings of a document upload.
+type UploadDocumentOptions struct {
+	// Metadata supplies extra multipart fields. Set "team_id" to file the
+	// document under a team.
+	Metadata map[string]string
+	// IdempotencyKey is an optional case-sensitive header, unique per intended
+	// upload. Repeating it returns the document the first request created. The API
+	// ignores it for an OAuth token without documents:read.
+	IdempotencyKey string
+}
+
 // CreateDocumentFromTemplateOptions is the body for
 // POST /accounts/{id}/templates/{tid}/documents.
 type CreateDocumentFromTemplateOptions struct {
 	// RequireSignatureImage requires an image for virtual signing, except with DigitalCertificate.
 	RequireSignatureImage bool `json:"require_signature_image,omitempty"`
+	// HideSigners hides the signers from each other on a paid plan. DigitalCertificate signers are refused.
+	HideSigners bool `json:"hide_signers,omitempty"`
+	// HideSignerCount also hides how many signers there are. It requires HideSigners.
+	HideSignerCount bool `json:"hide_signer_count,omitempty"`
 	// TeamID selects a team. For a team template, omit it or specify that same team.
 	TeamID string `json:"team_id,omitempty"`
 	// IdempotencyKey is sent as a header. Reuse it after an uncertain outcome to
@@ -238,7 +280,7 @@ type TemplateSigner struct {
 	// Step controls sequential signing order (positive integer starting at 1).
 	// Signers sharing a step sign in parallel; a step is activated only after
 	// every signer in the previous step has signed. Optional; omit to notify all
-	// signers at once. Ignored by the estimate-cost endpoint.
+	// signers at once. A DigitalCertificate signer must be alone in their step.
 	Step *int `json:"step,omitempty"`
 }
 

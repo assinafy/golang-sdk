@@ -195,6 +195,10 @@ de assinatura. Na página própria, use `GetSigningInfoWithParams` com
 `models.SignOptions{ScrolledToEnd: true}` em `Assignments.SignWithOptions`.
 [Assinatura em lote e com certificado](docs/API.md#scroll-requirement).
 
+Nos planos pagos, `HideSigners: true` oculta os signatários uns dos outros e
+`HideSignerCount: true` oculta também a quantidade. [Regras](docs/API.md#hidden-signers).
+Em `collect`, `FieldName` e `FieldRequired` ajustam o nome e a obrigatoriedade do campo só naquele documento.
+
 Para assinar em duas qualidades, repita o mesmo ID com valores distintos de
 `SignAs` na estimativa e na criação. Em `collect`, indique a qualidade em cada
 campo desse signatário. [Regras de cobrança](docs/API.md#one-contact-in-two-capacities).

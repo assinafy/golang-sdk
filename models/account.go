@@ -78,9 +78,17 @@ type AccountTheme struct {
 type CreateAccountRequest struct {
 	// Name is the required new workspace display name.
 	Name string `json:"name"`
+	// PrimaryColor is a 6-character hex color without "#". Nil omits it; an empty Nullable sends null.
+	PrimaryColor *Nullable[string] `json:"primary_color,omitempty"`
+	// SecondaryColor follows the same rules as PrimaryColor.
+	SecondaryColor *Nullable[string] `json:"secondary_color,omitempty"`
 	// NotificationSenderType controls whose name signers see as the sender.
 	// Nil uses the API default, NotificationSenderUser.
 	NotificationSenderType *NotificationSenderType `json:"notification_sender_type,omitempty"`
+	// IdempotencyKey is an optional case-sensitive header, unique per intended
+	// creation. Repeating it returns what the first request created. The API
+	// ignores it for an OAuth token without the matching read scope.
+	IdempotencyKey string `json:"-"`
 }
 
 // UpdateAccountRequest is the body for PUT /accounts/{account_id}. A nil field
@@ -90,6 +98,10 @@ type UpdateAccountRequest struct {
 	RequireMFA *bool `json:"require_mfa,omitempty"`
 	// Name renames the account. Nil leaves the name unchanged.
 	Name *string `json:"name,omitempty"`
+	// PrimaryColor is a 6-character hex color without "#". Nil leaves it unchanged; an empty Nullable sends null.
+	PrimaryColor *Nullable[string] `json:"primary_color,omitempty"`
+	// SecondaryColor follows the same rules as PrimaryColor.
+	SecondaryColor *Nullable[string] `json:"secondary_color,omitempty"`
 	// NotificationSenderType switches the notification sender shown to signers.
 	// Nil leaves the current value unchanged.
 	NotificationSenderType *NotificationSenderType `json:"notification_sender_type,omitempty"`

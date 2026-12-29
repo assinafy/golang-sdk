@@ -17,7 +17,7 @@ func TestFullResponsePayloadRoundTrips(t *testing.T) {
 			"created_at":"2026-01-01T10:00:00Z","updated_at":"2026-01-01T11:00:00Z",
 			"assignment":{"resource":"assignment","id":"assignment_1","document_id":"doc_1","method":"virtual","status":"completed"},
 			"pages":[{"id":"page_1","number":1,"height":1754,"width":1240,"download_url":"https://example.test/pages/page_1"}],
-			"activities":[{"id":7,"event":"document.certificated","message":"Document certificated","payload":{"document_id":"doc_1"},"origin":{"ip":"192.0.2.1","user-agent":"Assinafy-Test/1.0"},"created_at":"2026-01-01T11:00:00Z"}],
+			"activities":[{"id":7,"event":"document.certificated","message":"Document certificated","payload":{"document_id":"doc_1"},"origin":{"ip":"192.0.2.1","user-agent":"Assinafy-Test/1.0","location":{"city":"Florianópolis","region":"Santa Catarina","region_code":"SC","postal_code":"88000-000","country":"BR","continent":"SA","latitude":"-27.59","longitude":"-48.54","timezone":"America/Sao_Paulo","metro_code":"807"}},"created_at":"2026-01-01T11:00:00Z"}],
 			"current_signer":{"resource":"signer","id":"signer_2","full_name":"Current Signer","email":"current@example.test","language":null,"has_accepted_terms":false},
 			"download_url":"https://example.test/documents/doc_1/download","download_final_url":"https://example.test/documents/doc_1/final"
 		}`
@@ -44,10 +44,10 @@ func TestFullResponsePayloadRoundTrips(t *testing.T) {
 
 	t.Run("assignment", func(t *testing.T) {
 		const fixture = `{
-			"resource":"assignment","id":"assignment_1","document_id":"doc_1","sender_email":"sender@example.test","method":"collect","status":"completed","expiration":"2026-02-01","expires_at":"2026-02-01T10:00:00Z","message":"Please sign",
+			"resource":"assignment","id":"assignment_1","document_id":"doc_1","sender_email":"sender@example.test","method":"collect","status":"completed","expiration":"2026-02-01","expires_at":"2026-02-01T10:00:00Z","message":"Please sign","hide_signers":true,"hide_signer_count":true,
 			"signers":[{"resource":"signer","id":"signer_1","full_name":"Example Signer","email":"signer@example.test","whatsapp_phone_number":"+15555550100","language":"en","has_accepted_terms":true,"has_signature":true,"has_initial":true,"is_signature_reusable":true,"verification_method":"Email","notification_methods":["Email"],"completed":true,"step":1,"notified":true,"notification_history":[{"event":"signature_request","status":"sent","sent_at":"2026-01-01T10:01:00Z"}]}],
 			"copy_receivers":[{"id":"copy_1","full_name":"Copy Receiver","email":"copy@example.test","language":null,"has_accepted_terms":false}],
-			"items":[{"id":"item_1","page":{"id":"page_1","number":1,"height":1754,"width":1240,"download_url":"https://example.test/pages/page_1"},"signer":{"id":"signer_1","full_name":"Example Signer","language":null,"has_accepted_terms":true},"field":{"resource":"field","id":"field_1","name":"Signature","type":"signature","is_pre_defined":true,"is_active":true,"is_required":true,"is_standard":true,"is_read_only":false,"is_visible":true},"display_settings":{"left":10,"top":20,"width":200,"height":50,"fontSize":12},"value":"signed","completed":true}],
+			"items":[{"id":"item_1","page":{"id":"page_1","number":1,"height":1754,"width":1240,"download_url":"https://example.test/pages/page_1"},"signer":{"id":"signer_1","full_name":"Example Signer","language":null,"has_accepted_terms":true},"field":{"resource":"field","id":"field_1","name":"Company role","type":"text","is_pre_defined":false,"is_active":true,"is_required":true,"is_standard":false,"is_read_only":false,"is_visible":true},"field_name":"Company role","display_settings":{"left":10,"top":20,"width":200,"height":50,"fontSize":12},"value":"signed","completed":true}],
 			"summary":{"signer_count":1,"completed_count":1,"signers":[{"id":"signer_1","full_name":"Example Signer","language":null,"has_accepted_terms":true,"completed":true}]},
 			"signing_urls":[{"embedded":false,"signer_id":"signer_1","url":"https://example.test/sign/signer_1"}],"completed_at":"2026-01-01T11:00:00Z","created_at":"2026-01-01T10:00:00Z","updated_at":"2026-01-01T11:00:00Z"
 		}`

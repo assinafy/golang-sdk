@@ -41,15 +41,15 @@ func TestDocumentedOperationWireContracts(t *testing.T) {
 		{
 			name: "document estimate template cost", method: http.MethodPost,
 			path: "/accounts/acc%2F1/templates/template%2F1/documents/estimate-cost", authenticated: true,
-			body: map[string]any{"require_signature_image": true, "signers": []map[string]any{{
-				"role_id": "role-1", "sign_as": "Witness", "verification_method": "Email", "notification_methods": []string{"Email"},
+			body: map[string]any{"require_signature_image": true, "hide_signers": true, "hide_signer_count": true, "signers": []map[string]any{{
+				"role_id": "role-1", "sign_as": "Witness", "verification_method": "Email", "notification_methods": []string{"Email"}, "step": 2, "embedded": true,
 			}}},
 			response: `{"status":200,"data":{"documents":1,"credits":2}}`,
 			call: func(httpClient *internal.HTTPClient) error {
 				got, err := NewDocumentResource(httpClient, "acc/1").EstimateCostFromTemplateWithOptions(ctx, "", "template/1", []models.TemplateSigner{{
-					RoleID: "role-1", SignAs: models.SignerCapacityWitness, ID: "not-valid-for-estimates", VerificationMethod: "Email",
+					RoleID: "role-1", SignAs: models.SignerCapacityWitness, Embedded: true, ID: "not-valid-for-estimates", VerificationMethod: "Email",
 					NotificationMethods: []string{"Email"}, Step: &step,
-				}}, &models.CreateDocumentFromTemplateOptions{RequireSignatureImage: true, IdempotencyKey: "ignored", Name: "ignored"})
+				}}, &models.CreateDocumentFromTemplateOptions{RequireSignatureImage: true, HideSigners: true, HideSignerCount: true, IdempotencyKey: "ignored", Name: "ignored"})
 				if err == nil && (got.Documents != 1 || got.Credits != 2) {
 					return fmt.Errorf("decoded template estimate = %+v", got)
 				}
@@ -598,10 +598,12 @@ func TestAdditionalMethodWireContracts(t *testing.T) {
 		{
 			name: "signer update", method: http.MethodPut,
 			path: "/accounts/acc%2F1/signers/signer%2F1", authenticated: true,
-			jsonBody: models.UpdateSignerRequest{FullName: &signerName},
+			jsonBody: map[string]any{"full_name": signerName, "email": "new@example.com", "cancel_previous_links": true},
 			response: `{"status":200,"data":{"id":"signer/1","full_name":"Ada Updated","has_accepted_terms":false}}`,
 			call: func(h *internal.HTTPClient) (any, error) {
-				return NewSignerResource(h, "acc/1").Update(ctx, "", "signer/1", &models.UpdateSignerRequest{FullName: &signerName})
+				return NewSignerResource(h, "acc/1").Update(ctx, "", "signer/1", &models.UpdateSignerRequest{
+					FullName: &signerName, Email: new("new@example.com"), CancelPreviousLinks: true,
+				})
 			},
 			want: &models.Signer{ID: "signer/1", FullName: "Ada Updated"},
 		},

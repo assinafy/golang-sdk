@@ -74,6 +74,10 @@ type CreateFieldDefinitionRequest struct {
 	IsRequired *bool `json:"is_required,omitempty"`
 	// IsActive optionally overrides the API's active-state default.
 	IsActive *bool `json:"is_active,omitempty"`
+	// IdempotencyKey is an optional case-sensitive header, unique per intended
+	// creation. Repeating it returns what the first request created. The API
+	// ignores it for an OAuth token without the matching read scope.
+	IdempotencyKey string `json:"-"`
 }
 
 // MarshalJSON preserves the API's three regex states: omitted, string, or null.
