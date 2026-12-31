@@ -69,8 +69,8 @@ func (r *AssignmentResource) Create(ctx context.Context, documentID string, body
 }
 
 // EstimateCost sends the creation-shaped CreateAssignmentRequest using client
-// authentication and returns CostEstimate without creating an assignment. A
-// non-virtual DigitalCertificate signer returns
+// authentication and returns CostEstimate without creating an assignment. The
+// estimate needs Signers; it does not read SignerIDs. A non-virtual DigitalCertificate signer returns
 // errors.ErrDigitalCertificateRequiresVirtual before a request.
 // POST /documents/{document_id}/assignments/estimate-cost.
 //
@@ -80,7 +80,7 @@ func (r *AssignmentResource) EstimateCost(ctx context.Context, documentID string
 	if body == nil {
 		return nil, fmt.Errorf("%w: cost estimate body is nil", sdkerrors.ErrInvalidInput)
 	}
-	if len(body.Signers)+len(body.SignerIDs) == 0 {
+	if len(body.Signers) == 0 {
 		return nil, fmt.Errorf("%w: at least one signer is required for a cost estimate", sdkerrors.ErrInvalidInput)
 	}
 	if err := validateAssignmentCertificateMethod(body); err != nil {

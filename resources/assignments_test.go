@@ -184,7 +184,7 @@ func TestAssignmentContractMethods(t *testing.T) {
 		for name, body := range map[string]any{
 			"dedicated body": &models.EstimateAssignmentCostRequest{Method: models.MethodCollect,
 				Entries: []any{map[string]any{"page_id": "p1"}}},
-			"legacy body":   &models.CreateAssignmentRequest{Method: models.MethodVirtual},
+			"legacy body":   &models.CreateAssignmentRequest{Method: models.MethodVirtual, SignerIDs: []string{"s1"}},
 			"nil dedicated": (*models.EstimateAssignmentCostRequest)(nil),
 			"nil legacy":    (*models.CreateAssignmentRequest)(nil),
 		} {

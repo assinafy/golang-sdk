@@ -539,8 +539,9 @@ type envelope struct {
 	Status json.RawMessage `json:"status"`
 	// Message describes the outcome in the selected language.
 	Message string `json:"message"`
-	// Code identifies the API error independently of language.
-	Code string `json:"code"`
+	// Code identifies the API error independently of language. An unmatched
+	// route sends the number 0, which carries no code.
+	Code any `json:"code"`
 	// TotalCredits is the quoted amount on a credit ceiling refusal.
 	TotalCredits *float64 `json:"total_credits"`
 	// MaxTotalCredits is the submitted ceiling, including an explicit zero.
@@ -601,10 +602,11 @@ func parseResponse(resp *http.Response, result any) (*Response, error) {
 		if !httpFailed && envelopeFailed {
 			statusCode = envStatus
 		}
+		code, _ := env.Code.(string)
 		apiErr := &sdkerrors.APIError{
 			StatusCode:      statusCode,
 			Message:         env.Message,
-			Code:            env.Code,
+			Code:            code,
 			TotalCredits:    env.TotalCredits,
 			MaxTotalCredits: env.MaxTotalCredits,
 			Errors:          env.Errors,

@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/assinafy/golang-sdk/v2/internal"
@@ -41,6 +42,14 @@ func TestIdempotentCreation(t *testing.T) {
 				&models.UploadDocumentOptions{Metadata: map[string]string{"team_id": "team"}, IdempotencyKey: key})
 			return err
 		},
+		"/accounts/a/envelopes": func(h *internal.HTTPClient, key string) error {
+			_, err := NewEnvelopeResource(h, "a").Create(ctx, "", &models.CreateEnvelopeRequest{Name: "n", IdempotencyKey: key})
+			return err
+		},
+		"/accounts/a/templates/t/documents": func(h *internal.HTTPClient, key string) error {
+			_, err := NewDocumentResource(h, "a").CreateFromTemplate(ctx, "", "t", nil, &models.CreateDocumentFromTemplateOptions{IdempotencyKey: key})
+			return err
+		},
 	} {
 		for _, key := range []string{"", "Key-1"} {
 			t.Run(path+" "+key, func(t *testing.T) {
@@ -53,7 +62,7 @@ func TestIdempotentCreation(t *testing.T) {
 					if r.Method != http.MethodPost || r.URL.Path != path || sent != (key != "") || r.Header.Get("Idempotency-Key") != key || strings.Contains(string(body), "Key-1") {
 						t.Errorf("request = %s %s, headers %v, body %s", r.Method, r.URL, r.Header, body)
 					}
-					if strings.HasSuffix(path, "/documents") && !strings.Contains(string(body), `name="team_id"`) {
+					if path == "/accounts/a/documents" && !strings.Contains(string(body), `name="team_id"`) {
 						t.Errorf("upload body = %s", body)
 					}
 					writeJSONResponse(w, `{"status":200,"data":{"id":"x"}}`)
@@ -152,6 +161,45 @@ func TestNilOptionalBodiesEncodeAsObjects(t *testing.T) {
 			})
 			if err := call(h); err != nil {
 				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestKeyedCreationIsNotReplayed(t *testing.T) {
+	ctx := context.Background()
+	for name, create := range map[string]func(*internal.HTTPClient) error{
+		"json": func(h *internal.HTTPClient) error {
+			_, err := NewSignerResource(h, "a").Create(ctx, "", &models.CreateSignerRequest{FullName: "n", IdempotencyKey: "k"})
+			return err
+		},
+		"upload": func(h *internal.HTTPClient) error {
+			_, err := NewDocumentResource(h, "a").UploadWithOptions(ctx, "", []byte("%PDF-1.4"), "n.pdf", &models.UploadDocumentOptions{IdempotencyKey: "k"})
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var posts atomic.Int32
+			h, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+				_, _ = io.Copy(io.Discard, r.Body)
+				if r.Method == http.MethodGet {
+					writeJSONResponse(w, `{"status":200,"data":[]}`)
+					return
+				}
+				posts.Add(1)
+				// Dropping a reused connection lets net/http replay a request with a replayable body.
+				conn, _, err := http.NewResponseController(w).Hijack()
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				_ = conn.Close()
+			})
+			if _, err := NewAccountResource(h, "a").List(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if err := create(h); err == nil || posts.Load() != 1 {
+				t.Errorf("err = %v, requests = %d; want a network error after one request", err, posts.Load())
 			}
 		})
 	}

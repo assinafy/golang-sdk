@@ -49,8 +49,8 @@ func (r *EnvelopeResource) List(ctx context.Context, accountID string, params *m
 // POST /accounts/{account_id}/envelopes.
 func (r *EnvelopeResource) Create(ctx context.Context, accountID string, body *models.CreateEnvelopeRequest) (*models.DocumentEnvelope, error) {
 	req := r.http.NewRequest(http.MethodPost, r.path(accountID)).WithBody(body)
-	if body != nil && body.IdempotencyKey != "" {
-		req.WithHeader("Idempotency-Key", body.IdempotencyKey)
+	if body != nil {
+		withIdempotencyKey(req, body.IdempotencyKey)
 	}
 	return fetch[models.DocumentEnvelope](ctx, req)
 }

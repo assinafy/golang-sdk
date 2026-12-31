@@ -209,8 +209,10 @@ func IsStatusCode(err error, code int) bool {
 }
 
 // IsRetryable reports whether err represents a transient failure: HTTP 429 or
-// 5xx, or a transport failure (*NetworkError). Cancellation, an unsafe redirect
-// and ErrRefreshIndeterminate are never retryable.
+// 5xx, or a transport failure (*NetworkError). Cancellation, an elapsed
+// deadline (ClientOptions.Timeout included), an unsafe redirect,
+// ErrRefreshIndeterminate and FreePlanEmailLimitExceeded, a 429 for a send that
+// exceeds the plan's whole daily allowance, are never retryable.
 func IsRetryable(err error) bool {
 	if stderrors.Is(err, context.Canceled) || stderrors.Is(err, context.DeadlineExceeded) ||
 		stderrors.Is(err, ErrUnsafeRedirect) || stderrors.Is(err, ErrRefreshIndeterminate) {
@@ -218,7 +220,7 @@ func IsRetryable(err error) bool {
 	}
 	var apiErr *APIError
 	if stderrors.As(err, &apiErr) && apiErr != nil {
-		return apiErr.StatusCode == http.StatusTooManyRequests ||
+		return (apiErr.StatusCode == http.StatusTooManyRequests && apiErr.Code != "FreePlanEmailLimitExceeded") ||
 			(apiErr.StatusCode >= http.StatusInternalServerError && apiErr.StatusCode < 600)
 	}
 	var netErr *NetworkError

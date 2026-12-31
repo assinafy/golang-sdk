@@ -219,13 +219,14 @@ func TestIntegrationDocumentParticipants(t *testing.T) {
 	}
 
 	message := "Assinafy Go SDK integration test. No signature is required."
+	zero := 0.0
 	schedule := func() *models.ScheduledSend {
 		t.Helper()
 		send, err := c.ScheduledSends.CreateAssignment(ctx, doc.ID, &models.ScheduleAssignmentRequest{
 			CreateAssignmentRequest: models.CreateAssignmentRequest{
 				Method:  models.MethodVirtual,
 				Signers: []models.SignerReference{{ID: signer.ID, VerificationMethod: models.VerificationMethodEmail, NotificationMethods: []string{models.NotificationMethodEmail}}},
-				Message: &message,
+				Message: &message, MaxTotalCredits: &zero,
 			},
 			SendAt: time.Now().Add(2 * time.Hour).Unix(),
 		})
@@ -267,6 +268,12 @@ func TestIntegrationDocumentParticipants(t *testing.T) {
 			t.Fatalf("ScheduledSends.Cancel after a refused SendNow: %v", err)
 		}
 		t.Skipf("free plan daily signer e-mail limit refused SendNow; the send stayed pending and was cancelled: %v", err)
+	}
+	if errors.As(err, &apiErr) && apiErr.Code == "CreditCeilingExceeded" {
+		if stopped, err := c.ScheduledSends.Cancel(ctx, "", next.ID); err != nil || stopped.Status != "cancelled" {
+			t.Fatalf("ScheduledSends.Cancel after a refused SendNow: %v", err)
+		}
+		t.Skip("the send exceeds the zero-credit ceiling; it stayed pending and was cancelled")
 	}
 	if err != nil {
 		t.Fatalf("ScheduledSends.SendNow: %v", err)

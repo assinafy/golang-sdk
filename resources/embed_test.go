@@ -17,8 +17,8 @@ import (
 
 func TestEmbedOrigins(t *testing.T) {
 	ctx := context.Background()
-	const originJSON = `{"id":"origin/1","origin":"https://app.example.com","created_at":"2026-11-04T12:05:00Z"}`
-	want := models.EmbedOrigin{ID: "origin/1", Origin: "https://app.example.com", CreatedAt: "2026-11-04T12:05:00Z"}
+	const originJSON = `{"resource":"account_embed_origin","id":"origin/1","origin":"https://app.example.com","created_at":"2026-11-04T12:05:00Z"}`
+	want := models.EmbedOrigin{Resource: "account_embed_origin", ID: "origin/1", Origin: "https://app.example.com", CreatedAt: "2026-11-04T12:05:00Z"}
 	for _, tc := range []struct {
 		name, method, path, response string
 		body                         any

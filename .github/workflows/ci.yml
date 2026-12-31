@@ -114,12 +114,12 @@ jobs:
           fi
 
       - name: Vulnerability scan
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 -test ./...
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -test ./...
 
       - name: Lint
         uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
-          version: v2.15.0
+          version: v2.16.0
           args: --timeout=5m
 
   release:

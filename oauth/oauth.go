@@ -215,7 +215,8 @@ var (
 // token, refresh or revocation request with a flat {error, error_description}
 // object rather than the API's usual envelope.
 type Error struct {
-	// Code is the OAuth error code, such as invalid_grant or invalid_client.
+	// Code is the OAuth error code, such as invalid_grant or invalid_client. It is
+	// empty when the response carries none, such as a rate-limit or gateway error.
 	Code string `json:"error"`
 	// Description is the server's human-readable explanation. It never reveals
 	// whether a client_id or token exists.
@@ -238,10 +239,11 @@ func (e *Error) RateLimit() sdkerrors.RateLimit {
 
 // Error formats the OAuth error code, description and status.
 func (e *Error) Error() string {
+	code := cmp.Or(e.Code, "request failed")
 	if e.Description == "" {
-		return fmt.Sprintf("assinafy/oauth: %s (status %d)", e.Code, e.StatusCode)
+		return fmt.Sprintf("assinafy/oauth: %s (status %d)", code, e.StatusCode)
 	}
-	return fmt.Sprintf("assinafy/oauth: %s: %s (status %d)", e.Code, e.Description, e.StatusCode)
+	return fmt.Sprintf("assinafy/oauth: %s: %s (status %d)", code, e.Description, e.StatusCode)
 }
 
 // ErrorCode returns the OAuth error code carried by err, or "" when err is
@@ -804,7 +806,6 @@ func newResponseError(statusCode int, headers http.Header, body []byte) error {
 		Code    string `json:"code"`
 		Message string `json:"message"`
 	}
-	oauthErr.Code = ErrCodeInvalidRequest
 	if json.Unmarshal(body, &envelope) == nil && statusCode == http.StatusForbidden && envelope.Code == "InsufficientScope" {
 		oauthErr.Code = ErrCodeInsufficientScope
 	}

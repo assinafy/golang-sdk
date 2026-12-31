@@ -241,8 +241,8 @@ func (r *DocumentResource) ThumbnailWithArtifact(ctx context.Context, documentID
 }
 
 // ThumbnailAsSigner returns a first-page thumbnail using only signerAccessCode.
-// Set artifact to certificated for the signed rendering. It never sends
-// workspace credentials.
+// Leave artifact empty: certificated renders require workspace authentication and
+// answer 404 here. It never sends workspace credentials.
 // GET /documents/{document_id}/thumbnail.
 func (r *DocumentResource) ThumbnailAsSigner(ctx context.Context, documentID, artifact, signerAccessCode string) ([]byte, error) {
 	return r.http.DownloadAsSigner(ctx, "/documents/"+url.PathEscape(documentID)+"/thumbnail", map[string]string{"artifact": artifact}, signerAccessCode)
@@ -266,9 +266,9 @@ func (r *DocumentResource) DownloadPageWithArtifact(ctx context.Context, documen
 	return r.http.Download(ctx, "/documents/"+url.PathEscape(documentID)+"/pages/"+url.PathEscape(pageID)+"/download", map[string]string{"artifact": artifact})
 }
 
-// DownloadPageAsSigner returns a rendered page using only signerAccessCode. Set
-// artifact to certificated for the signed rendering. It never sends workspace
-// credentials.
+// DownloadPageAsSigner returns a rendered page using only signerAccessCode.
+// Leave artifact empty: certificated renders require workspace authentication and
+// answer 404 here. It never sends workspace credentials.
 // GET /documents/{document_id}/pages/{page_id}/download.
 func (r *DocumentResource) DownloadPageAsSigner(ctx context.Context, documentID, pageID, artifact, signerAccessCode string) ([]byte, error) {
 	return r.http.DownloadAsSigner(ctx, "/documents/"+url.PathEscape(documentID)+"/pages/"+url.PathEscape(pageID)+"/download", map[string]string{"artifact": artifact}, signerAccessCode)
@@ -288,8 +288,8 @@ func (r *DocumentResource) Verify(ctx context.Context, signatureHash string) (*m
 // continues asynchronously after the response. Without an idempotency key,
 // DigitalCertificate signers trigger a template read that returns
 // errors.ErrDigitalCertificateRequiresVirtual when placed signer fields make the
-// assignment collect. Keyed requests let the API validate or recover the original
-// document without checking mutable template fields first.
+// assignment collect. Keyed requests, and those whose template cannot be read,
+// leave that validation to the API.
 // POST /accounts/{account_id}/templates/{template_id}/documents.
 func (r *DocumentResource) CreateFromTemplate(ctx context.Context, accountID, templateID string, signers []models.TemplateSigner, opts *models.CreateDocumentFromTemplateOptions) (*models.Document, error) {
 	accountID = resolveAccountID(accountID, r.accountID)
@@ -306,10 +306,7 @@ func (r *DocumentResource) CreateFromTemplate(ctx context.Context, accountID, te
 	}
 
 	path := templatePath(accountID, templateID) + "/documents"
-	req := r.http.NewRequest(http.MethodPost, path).WithBody(body)
-	if body.IdempotencyKey != "" {
-		req.WithHeader("Idempotency-Key", body.IdempotencyKey)
-	}
+	req := withIdempotencyKey(r.http.NewRequest(http.MethodPost, path).WithBody(body), body.IdempotencyKey)
 	return fetch[models.Document](ctx, req)
 }
 
@@ -318,7 +315,7 @@ func (r *DocumentResource) CreateFromTemplate(ctx context.Context, accountID, te
 // an empty accountID uses the configured default. For DigitalCertificate
 // signers, it reads the template detail and returns
 // errors.ErrDigitalCertificateRequiresVirtual when placed signer fields make the
-// assignment collect.
+// assignment collect. When the template cannot be read, the API validates it.
 // POST /accounts/{account_id}/templates/{template_id}/documents/estimate-cost.
 func (r *DocumentResource) EstimateCostFromTemplate(ctx context.Context, accountID, templateID string, signers []models.TemplateSigner) (*models.CostEstimate, error) {
 	return r.EstimateCostFromTemplateWithOptions(ctx, accountID, templateID, signers, nil)
@@ -370,7 +367,7 @@ func (r *DocumentResource) requireVirtualTemplateCertificate(ctx context.Context
 
 	template, err := NewTemplateResource(r.http, accountID).Get(ctx, accountID, templateID)
 	if err != nil {
-		return err
+		return nil //nolint:nilerr // The API validates the request; sending may be allowed when reading is not.
 	}
 	roles := make(map[string]string, len(template.Roles))
 	for _, role := range template.Roles {

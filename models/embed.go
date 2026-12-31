@@ -2,6 +2,8 @@ package models
 
 // EmbedOrigin is an exact origin allowed to embed a workspace's signing pages.
 type EmbedOrigin struct {
+	// Resource is account_embed_origin on created and updated origins; lists omit it.
+	Resource string `json:"resource,omitempty"`
 	// ID identifies the registered origin.
 	ID string `json:"id"`
 	// Origin is the normalized scheme://host[:port], without a path.

@@ -823,7 +823,7 @@ func TestErrorFormattingAndFallbacks(t *testing.T) {
 	// A body that is neither an OAuth error nor an envelope is still reported.
 	err := newResponseError(http.StatusBadGateway, nil, []byte("upstream down"))
 	var oauthErr *Error
-	if !errors.As(err, &oauthErr) || oauthErr.Description != "upstream down" {
+	if !errors.As(err, &oauthErr) || oauthErr.Description != "upstream down" || oauthErr.Code != "" || !strings.Contains(err.Error(), "request failed: upstream down") {
 		t.Fatalf("err = %#v", err)
 	}
 	// So is an empty one.

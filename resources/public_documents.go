@@ -23,12 +23,9 @@ func NewPublicDocumentResource(httpClient *internal.HTTPClient) *PublicDocumentR
 	return &PublicDocumentResource{http: httpClient}
 }
 
-// Get returns the legacy limited PublicDocumentInfo payload without requiring a
+// Get returns the published PublicDocumentInfo payload without requiring a
 // client credential. An unknown or non-public document produces an API error.
 // GET /public/documents/{document_id}.
-//
-// Deprecated: use GetDocument when the deployment returns the full Document
-// shape. Get retains page_count and created_by from the reduced public shape.
 func (r *PublicDocumentResource) Get(ctx context.Context, documentID string) (*models.PublicDocumentInfo, error) {
 	var out models.PublicDocumentInfo
 	if err := r.get(ctx, documentID, &out); err != nil {
@@ -37,10 +34,10 @@ func (r *PublicDocumentResource) Get(ctx context.Context, documentID string) (*m
 	return &out, nil
 }
 
-// GetDocument returns the documented public Document payload without requiring a
+// GetDocument decodes the public payload into Document without requiring a
 // client credential. An unknown or non-public document produces an API error.
-// Deployments returning the reduced public shape populate only matching fields;
-// use Get to retain that shape's page_count and created_by.
+// The payload fills only Resource, ID and Name; use Get for page_count and
+// created_by.
 // GET /public/documents/{document_id}.
 func (r *PublicDocumentResource) GetDocument(ctx context.Context, documentID string) (*models.Document, error) {
 	var out models.Document

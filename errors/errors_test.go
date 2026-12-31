@@ -122,6 +122,8 @@ func TestIsRetryable(t *testing.T) {
 		want bool
 	}{
 		{"429", &APIError{StatusCode: http.StatusTooManyRequests}, true},
+		{"429 within the daily allowance", &APIError{StatusCode: http.StatusTooManyRequests, Code: "FreePlanEmailLimit"}, true},
+		{"429 beyond the daily allowance", &APIError{StatusCode: http.StatusTooManyRequests, Code: "FreePlanEmailLimitExceeded"}, false},
 		{"500", &APIError{StatusCode: http.StatusInternalServerError}, true},
 		{"503", &APIError{StatusCode: http.StatusServiceUnavailable}, true},
 		{"600", &APIError{StatusCode: 600}, false},

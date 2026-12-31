@@ -512,6 +512,20 @@ func TestHTTPClientParsesBareObjectWithNumericStatusField(t *testing.T) {
 	}
 }
 
+func TestUnmatchedRouteKeepsItsMessage(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(`{"name":"Not Found","message":"Page not found.","code":0,"status":404}`))
+	}))
+	defer server.Close()
+
+	_, err := NewHTTPClient(server.URL, "key", "", time.Second).NewRequest(http.MethodGet, "/missing").Execute(context.Background(), nil)
+	var apiErr *sdkerrors.APIError
+	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusNotFound || apiErr.Message != "Page not found." || apiErr.Code != "" {
+		t.Fatalf("err = %#v", err)
+	}
+}
+
 func TestHTTPClientReturnsAPIError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

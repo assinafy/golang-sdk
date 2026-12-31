@@ -5,6 +5,30 @@ All notable changes to the Assinafy Go SDK are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.15.0] - 2026-12-31
+
+### Added
+
+- `EmbedOrigin.Resource` identifies the resource type on created and updated origins.
+
+### Changed
+
+- `PublicDocuments.Get` is the supported way to read a public document, including
+  `PageCount` and `CreatedBy`. `GetDocument` fills only `Resource`, `ID` and `Name`.
+- `oauth.Error.Code` is empty when the response carries no OAuth code, such as a
+  rate-limit or gateway error.
+- `Assignments.EstimateCost` requires `Signers`; `SignerIDs` alone returns
+  `ErrInvalidInput` before a request.
+
+### Fixed
+
+- Keyed envelope creation and `Documents.CreateFromTemplate` are sent once per call
+  and are never replayed automatically after a dropped connection.
+- Template sends and estimates with a `DigitalCertificate` signer proceed when the
+  template cannot be read, such as with an OAuth token limited to `templates:write`.
+- `APIError.Message` holds the API's message when a route does not exist.
+- `errors.IsRetryable` returns false for `FreePlanEmailLimitExceeded`.
+
 ## [2.14.0] - 2026-12-29
 
 ### Added

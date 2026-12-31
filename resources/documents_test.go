@@ -315,6 +315,37 @@ func TestTemplateDigitalCertificateRequiresVirtualMethod(t *testing.T) {
 	}
 }
 
+func TestTemplateCertificateWithUnreadableTemplate(t *testing.T) {
+	signers := []models.TemplateSigner{{RoleID: "role1", ID: "signer1", VerificationMethod: models.VerificationMethodDigitalCertificate}}
+	for name, call := range map[string]func(*DocumentResource) error{
+		"create": func(r *DocumentResource) error {
+			_, err := r.CreateFromTemplate(context.Background(), "", "template1", signers, nil)
+			return err
+		},
+		"estimate": func(r *DocumentResource) error {
+			_, err := r.EstimateCostFromTemplate(context.Background(), "", "template1", signers)
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			posts := 0
+			httpClient, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodGet {
+					w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_scope", scope="templates:read"`)
+					w.WriteHeader(http.StatusForbidden)
+					writeJSONResponse(w, `{"status":403,"code":"InsufficientScope","message":"scope","data":null}`)
+					return
+				}
+				posts++
+				writeJSONResponse(w, `{"status":200,"data":{}}`)
+			})
+			if err := call(NewDocumentResource(httpClient, "acc1")); err != nil || posts != 1 {
+				t.Errorf("err = %v, posts = %d, want one accepted request", err, posts)
+			}
+		})
+	}
+}
+
 func TestVirtualTemplateAllowsDigitalCertificate(t *testing.T) {
 	requests := 0
 	httpClient, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {

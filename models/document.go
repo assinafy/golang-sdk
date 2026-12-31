@@ -347,7 +347,7 @@ type DocumentStatusInfo struct {
 // PublicDocumentInfo is the public projection of a document: the data of
 // PublicDocumentResource.Get and the document inside SendDocumentTokenResult.
 //
-//	{"resource": string, "id": string, "name": string, "page_count": integer, "created_by": string}
+//	{"resource": string, "id": string, "name": string, "page_count": string, "created_by": string}
 type PublicDocumentInfo struct {
 	// Resource is the API resource discriminator when present.
 	Resource string `json:"resource,omitempty"`
@@ -355,8 +355,8 @@ type PublicDocumentInfo struct {
 	ID string `json:"id"`
 	// Name is the public document display name.
 	Name string `json:"name"`
-	// PageCount is the number of pages in decimal. The API contract declares an
-	// integer and some deployments send a string; both decode here.
+	// PageCount is the number of pages in decimal. A JSON string or integer
+	// decodes here.
 	PageCount string `json:"page_count"`
 	// CreatedBy is the document creator label exposed publicly.
 	CreatedBy string `json:"created_by"`
